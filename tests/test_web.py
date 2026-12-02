@@ -9,8 +9,11 @@ class FakeStorage:
     def __init__(self):
         self.cleared = False
 
-    def query(self, limit=200, site="", keyword="", only_new=False):
-        self.last_query = {"limit": limit, "site": site, "keyword": keyword, "only_new": only_new}
+    def query(self, limit=200, site="", keyword="", only_new=False, changed_only=False):
+        self.last_query = {
+            "limit": limit, "site": site, "keyword": keyword,
+            "only_new": only_new, "changed_only": changed_only,
+        }
         return [
             {
                 "url": "http://a.com/1",

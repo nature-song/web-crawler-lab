@@ -166,3 +166,31 @@ def test_migrates_database_created_before_run_id(tmp_path):
         assert storage.count() == 0
     finally:
         storage.close()
+
+
+def test_save_page_outcomes(store):
+    assert store.save_page(make_page(content_hash="h1")) == "new"
+    assert store.save_page(make_page(content_hash="h1")) == "unchanged"
+    assert store.save_page(make_page(title="改过的标题", content_hash="h2")) == "changed"
+
+    row = store.query()[0]
+    assert row["title"] == "改过的标题"
+    assert row["version"] == 2
+    assert row["change_count"] == 1
+
+
+def test_versions_are_recorded(store):
+    store.save_page(make_page(content_hash="h1"))
+    store.save_page(make_page(content_hash="h2"))
+
+    versions = store.list_versions("http://a.com/1")
+    assert [item["version"] for item in versions] == [2, 1]
+    assert store.count_versions() == 2
+
+
+def test_changed_only_filter(store):
+    store.save_page(make_page("http://a.com/1", content_hash="h1"))
+    store.save_page(make_page("http://a.com/2", content_hash="h1"))
+    store.save_page(make_page("http://a.com/2", content_hash="h2"))
+
+    assert len(store.query(changed_only=True)) == 1

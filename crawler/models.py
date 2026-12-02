@@ -38,6 +38,11 @@ class Page:
     ok: bool = True                # 解析成功与否，失败的页面也要留下来
     error: str = ""
     run_id: int = 0                # 属于哪一次采集，用来判断"本次新增"
+    content_hash: str = ""         # 正文指纹，判断"内容有没有变"
+    first_seen: str = ""           # 第一次抓到的时间
+    last_seen: str = ""            # 最近一次抓到的时间
+    version: int = 1               # 内容版本号，变一次加一
+    change_count: int = 0          # 累计变更次数
 
 
 @dataclass(slots=True)
@@ -69,3 +74,5 @@ class Stats:
     pdf: int = 0                   # 识别到的 PDF 链接数
     queued: int = 0                # 队列里还剩多少
     bytes: int = 0                 # 累计下载字节
+    changed: int = 0               # 内容发生变化的页面数
+    unchanged: int = 0             # 抓到但内容没变的页面数

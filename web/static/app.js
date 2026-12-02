@@ -121,11 +121,17 @@ function addRow(row, prepend = true) {
   const tr = document.createElement("tr");
   [row.title, row.authors, row.publish_date, row.site, row.url].forEach((value, index) => {
     const td = document.createElement("td");
-    if (index === 0 && latestRunId && row.run_id === latestRunId) {
-      const badge = document.createElement("span");
-      badge.className = "badge-new";
-      badge.textContent = "新";
-      td.appendChild(badge);
+    if (index === 0) {
+      const version = Number(row.version || 1);
+      const isChanged = row.change === "changed" || version > 1;
+      const isNew = row.change ? row.change === "new" : (latestRunId && row.run_id === latestRunId && version <= 1);
+      if (isChanged || isNew) {
+        const badge = document.createElement("span");
+        badge.className = isChanged ? "badge-changed" : "badge-new";
+        badge.textContent = isChanged ? "变" : "新";
+        badge.title = isChanged ? `内容已变更（第 ${version} 版）` : "本次新增";
+        td.appendChild(badge);
+      }
     }
     td.appendChild(document.createTextNode(value || "—"));
     td.title = value || "";
@@ -139,14 +145,15 @@ function addRow(row, prepend = true) {
 }
 
 function updateStats(stats) {
-  for (const key of ["fetched", "queued", "failed", "dup", "blocked", "pdf"]) {
+  for (const key of ["fetched", "queued", "failed", "dup", "blocked", "pdf", "changed", "unchanged"]) {
     const el = $(`s-${key}`);
     if (el) el.textContent = stats[key] ?? 0;
   }
   fetchedCount = Number(stats.fetched || 0);
-  const percent = Math.min(100, (fetchedCount / Math.max(pageLimit, 1)) * 100);
+  const processed = fetchedCount + Number(stats.changed || 0) + Number(stats.unchanged || 0);
+  const percent = Math.min(100, (processed / Math.max(pageLimit, 1)) * 100);
   $("progress-bar").style.width = `${percent}%`;
-  $("progress-text").textContent = `${fetchedCount} / ${pageLimit}`;
+  $("progress-text").textContent = `${processed} / ${pageLimit}`;
 }
 
 async function loadSummary() {
@@ -155,7 +162,24 @@ async function loadSummary() {
     const summary = await resp.json();
     latestRunId = summary.latest_run_id || 0;
     $("db-meta").textContent = `data/crawl.db · ${summary.total} 条`;
-    $("new-hint").textContent = `本次新增 ${summary.new_in_latest || 0}`;
+    $("new-hint").textContent =
+      `本次新增 ${summary.new_in_latest || 0} · 变更 ${summary.changed_in_latest || 0}`;
+
+    const last = summary.last_run;
+    if (last && last.id) {                       // 空闲时显示上一次运行的结果
+      $("s-fetched").textContent = last.fetched ?? 0;
+      $("s-failed").textContent = last.failed ?? 0;
+      $("s-changed").textContent = last.changed ?? 0;
+      $("s-dup").textContent = last.dup ?? 0;
+      $("s-pdf").textContent = last.pdf ?? 0;
+      $("s-unchanged").textContent = last.unchanged ?? 0;
+      if (last.max_pages) {
+        pageLimit = last.max_pages;
+        const processed = (last.fetched || 0) + (last.changed || 0) + (last.unchanged || 0);
+        $("progress-text").textContent = `${processed} / ${last.max_pages}`;
+        $("progress-bar").style.width = `${Math.min(100, (processed / last.max_pages) * 100)}%`;
+      }
+    }
   } catch {
     /* 服务没起来时静默，避免刷屏报错 */
   }
@@ -187,11 +211,12 @@ async function loadResults() {
   if (keyword) params.set("keyword", keyword);
   if (site) params.set("site", site);
   if ($("only-new").checked) params.set("only_new", "1");
+  if ($("changed-only").checked) params.set("changed_only", "1");
 
   const resp = await fetch(`/api/results?${params.toString()}`);
   const rows = await resp.json();
   $("rows").innerHTML = "";
-  rows.slice().reverse().forEach((row) => addRow(row, false));
+  rows.forEach((row) => addRow(row, false));      // 接口按 id 倒序，最新的就在最上面
   $("row-count").textContent = `${rows.length} 条`;
   $("empty").hidden = rows.length > 0;
 }
@@ -261,6 +286,7 @@ $("search").addEventListener("input", () => {
 
 $("site-filter").addEventListener("change", loadResults);
 $("only-new").addEventListener("change", loadResults);
+$("changed-only").addEventListener("change", loadResults);
 
 loadSites();
 loadResults();

@@ -161,9 +161,9 @@ class CrawlEngine:
             self._pool = None
         self.storage.commit()
         elapsed = time.monotonic() - self._started_at
-        log.info("爬取结束：成功 %s，失败 %s，PDF %s，去重 %s，用时 %.1fs",
-                 self.stats.fetched, self.stats.failed, self.stats.pdf,
-                 self.frontier.dup, elapsed)
+        log.info("爬取结束：新增 %s，变更 %s，未变 %s，失败 %s，PDF %s，去重 %s，用时 %.1fs",
+                 self.stats.fetched, self.stats.changed, self.stats.unchanged,
+                 self.stats.failed, self.stats.pdf, self.frontier.dup, elapsed)
         self.storage.log_event(
             "INFO", "finish",
             f"fetched={self.stats.fetched} failed={self.stats.failed} "
@@ -177,6 +177,8 @@ class CrawlEngine:
                 failed=self.stats.failed,
                 dup=self.frontier.dup,
                 pdf=self.stats.pdf,
+                changed=self.stats.changed,
+                unchanged=self.stats.unchanged,
                 elapsed_ms=int(elapsed * 1000),
             )
         self._emit("done", self.snapshot())
@@ -288,16 +290,24 @@ class CrawlEngine:
         page.run_id = self.run_id
         self.stats.bytes += len(fetch.html or "")
 
-        inserted = self.storage.save(page)
-        if not inserted:
-            # 库里已经有这个 URL（比如重跑同一批），不算失败也不算新增
-            self.stats.dup += 1
-            log.debug("已存在，跳过 %s", page.url)
-            return
-        if page.ok:
-            self.stats.fetched += 1
-        else:
+        if not page.ok:
             self.stats.failed += 1
+            if not self.storage.exists(page.url):     # 失败的页面留个记录，方便排查
+                self.storage.save_page(page)
+            log.warning("解析失败 %s (%s)", page.url, page.error)
+            return
+
+        outcome = self.storage.save_page(page)
+        if outcome == "unchanged":
+            self.stats.unchanged += 1
+            log.debug("内容未变 %s", page.url)
+            return
+        if outcome == "changed":
+            self.stats.changed += 1
+            log.info("内容有变化 %s（第 %s 版）", page.url, page.version)
+        else:
+            self.stats.fetched += 1
+
         log.info("抓取成功 %s 深度=%s 耗时=%sms", page.url, page.depth, page.elapsed_ms)
         self._emit("page", {
             "url": page.url,
@@ -306,6 +316,8 @@ class CrawlEngine:
             "publish_date": page.publish_date,
             "site": page.site,
             "run_id": page.run_id,
+            "version": page.version,
+            "change": outcome,
         })
         self._emit("stats", self.snapshot())
 

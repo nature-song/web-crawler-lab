@@ -110,3 +110,17 @@ def test_long_page_date_beyond_cap_is_ignored(parser):
     page, _ = parser.parse(f"<html><body><p>{padding}</p><p>2020-01-02</p></body></html>",
                            "http://a.com/x")
     assert page.publish_date == ""
+
+
+def test_content_hash_ignores_scripts(parser):
+    html_a = "<html><body><p>正文内容</p><script>var a = 1;</script></body></html>"
+    html_b = "<html><body><p>正文内容</p><script>var b = 2;</script></body></html>"
+    first, _ = parser.parse(html_a, "http://a.com/x")
+    second, _ = parser.parse(html_b, "http://a.com/x")
+    assert first.content_hash == second.content_hash
+
+
+def test_content_hash_changes_with_text(parser):
+    first, _ = parser.parse("<html><body><p>第一版</p></body></html>", "http://a.com/x")
+    second, _ = parser.parse("<html><body><p>第二版</p></body></html>", "http://a.com/x")
+    assert first.content_hash != second.content_hash

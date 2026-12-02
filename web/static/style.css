@@ -248,7 +248,7 @@ button:disabled {
   color: var(--text-mute);
 }
 
-.stat-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--s2); }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
 
 .stat {
   background: var(--ink-900);
@@ -282,7 +282,7 @@ button:disabled {
   padding-right: 4px;
 }
 
-.line { display: flex; gap: var(--s2); animation: fade 0.2s ease; }
+.line { display: flex; gap: var(--s2); }
 .line .t { color: #55627a; flex: none; }
 .line .lv { flex: none; width: 44px; color: #6d7c96; }
 .line .m { word-break: break-all; color: var(--text-dim); }
@@ -305,6 +305,18 @@ button:disabled {
 .toolbar select { width: 180px; }
 .toolbar .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); cursor: pointer; }
 .toolbar .check input { width: auto; accent-color: var(--accent); }
+
+.badge-changed {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #2a1c05;
+  background: var(--warn);
+  vertical-align: 2px;
+}
 
 .badge-new {
   display: inline-block;
@@ -381,6 +393,6 @@ td.url { font-family: var(--mono); font-size: 12px; color: #7f93b4; }
 @media (max-width: 1080px) {
   .layout { grid-template-columns: 1fr; padding: var(--s4); }
   .params, .metrics, .log-card, .table-card { grid-column: 1; grid-row: auto; }
-  .stat-grid { grid-template-columns: repeat(3, 1fr); }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .topbar { padding: var(--s3) var(--s4); }
 }

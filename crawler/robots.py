@@ -149,7 +149,8 @@ class RobotsCache:
 
     def _groups_for(self, url: str) -> list[Group]:
         parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
+        # 用 netloc 而不是 hostname：非 80/443 端口的站点（比如本地 8765）也要拼对
+        host = (parts.netloc or "").lower()
         if not host:
             return []
         now = time.monotonic()

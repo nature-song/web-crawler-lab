@@ -67,3 +67,15 @@ def test_parse_groups():
     assert len(groups) == 2
     assert groups[0].rules[0].pattern == "/a"
     assert groups[1].agents == ["bot"]
+
+
+def test_robots_url_keeps_port():
+    """非默认端口的站点，robots 也要拼上端口（曾经漏成 80 端口）。"""
+    seen = []
+
+    def fetch(url):
+        seen.append(url)
+        return ""
+
+    RobotsCache(UA, fetch_text=fetch).allowed("http://127.0.0.1:8765/a")
+    assert seen == ["http://127.0.0.1:8765/robots.txt"]

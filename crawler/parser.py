@@ -9,6 +9,7 @@
 那些是 fetcher 和 engine 的职责。
 """
 
+import hashlib
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -114,6 +115,15 @@ def _authors(index: dict[str, list[str]]) -> str:
     return "; ".join(names)
 
 
+def _content_hash(soup, limit: int = 20000) -> str:
+    """正文指纹：空白归一后取前 2 万字做 sha1。
+
+    取前 2 万字是折中——整页全文太长，而页脚/推荐位这类噪声通常在后面。
+    """
+    text = " ".join(soup.get_text(" ", strip=True).split())[:limit]
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
 def _first_text(soup, limit: int = 3000) -> str:
     """只拼前 limit 个字符的正文。
 
@@ -174,6 +184,9 @@ class Parser:
         site = (urlsplit(url).hostname or "").lower()
         try:
             soup = BeautifulSoup(html, _HTML_PARSER)
+            # 脚本和样式里的内容不算正文，先摘掉，否则改个埋点脚本也会被当成"内容变了"
+            for tag in soup(["script", "style", "noscript"]):
+                tag.decompose()
             index = _meta_index(soup)
             page = Page(
                 url=url,
@@ -183,6 +196,7 @@ class Parser:
                 keywords=_first_meta(index, KEYWORD_KEYS)[:MAX_KEYWORDS],
                 publish_date=_publish_date(soup, index),
                 site=site,
+                content_hash=_content_hash(soup),
             )
             return page, self._links(soup, url)
         except Exception as exc:                 # 畸形 HTML 不该让整轮任务停下

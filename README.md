@@ -16,18 +16,18 @@
 | URL 工具 | `crawler/url_utils.py` | 规范化、同域判断、后缀过滤 | ✅ | 16 |
 | 请求队列 | `crawler/frontier.py` | BFS / DFS / 最佳优先 + 去重 | ✅ | 7 |
 | HTTP 抓取 | `crawler/fetcher.py` | 超时、重试、编码识别、类型判定 | ✅ | 10 |
-| robots | `crawler/robots.py` | 抓取、解析、缓存（含 `*` `$` 通配符） | ✅ | 9 |
+| robots | `crawler/robots.py` | 抓取、解析、缓存（含 `*` `$` 通配符，保留端口） | ✅ | 10 |
 | 限速 | `crawler/ratelimit.py` | 按域名控制请求间隔 | ✅ | 3 |
-| 信息抽取 | `crawler/parser.py` | 六字段抽取 + 抽新链接 | ✅ | 18 |
-| 存储 | `crawler/storage.py` | SQLite、`runs` 运行记录、查询、导出 | ✅ | 14 |
+| 信息抽取 | `crawler/parser.py` | 六字段抽取 + 正文指纹 + 抽新链接 | ✅ | 20 |
+| 存储 | `crawler/storage.py` | SQLite、`runs`、`page_versions` 版本历史、查询、导出 | ✅ | 17 |
 | 日志 | `crawler/logger.py` | 文件 + 界面事件双通道 | ✅ | 2 |
 | 优先级打分 | `crawler/scoring.py` | 最佳优先的启发式打分（文章类加分、深度扣分） | ✅ | 3 |
-| 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，记录每次运行 | ✅ | 17 |
+| 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，判定新增/变更/未变 | ✅ | 18 |
 | 命令行 | `crawler/cli.py` | 不启动界面的入口 | ✅ | — |
 | 桌面界面 | `ui/app.py` + `ui/widgets.py` | Tkinter：参数、启停、进度、日志、结果表 | ✅ | — |
-| Web 界面 | `web/server.py` + `web/static/` | Flask + SSE：表单、实时日志、检索筛选、新增标记 | ✅ | 14 |
+| Web 界面 | `web/server.py` + `web/static/` | Flask + SSE：表单、实时日志、检索筛选、新增/变更标记 | ✅ | 14 |
 
-**当前 122 个单元测试全部通过，ruff 零告警。**
+**当前 129 个单元测试全部通过，ruff 零告警。**
 
 Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1:5000）：
 
@@ -148,11 +148,11 @@ VSCode 里在行号左边点一下出现红点 → 按 `F5` → 程序停在那�
 
 ## 七、下一步
 
-v1 闭环 + Web 界面（M1）已完成；M2 第一批（运行记录、新增判定、检索筛选）也已落地。接下来：
+M1（Web 界面）与 M2 核心（运行记录、新增判定、**变更检测**、检索筛选）已完成。接下来：
 
-1. **M2 剩余**：表头排序、详情面板、批量导出 Excel
+1. **M2 剩余**：表头排序、详情面板（含版本历史）、批量导出 Excel
 2. **M3 看板 + 任务历史页**：`runs` 列表、4 张统计图
-3. **M4 增量监测**：只抓新增、变更提醒、定时任务
+3. **M4 主动提醒**：定时任务、变更通知（邮件/桌面）
 4. **M5 打磨**：空状态、打包 exe、本地演示站点
 
 ## 八、合规说明

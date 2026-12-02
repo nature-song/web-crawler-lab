@@ -96,12 +96,14 @@
         <span id="rate-text">—</span>
       </div>
       <div class="stat-grid">
-        <div class="stat hot"><span class="num" id="s-fetched">0</span><span class="label">已抓</span></div>
+        <div class="stat hot"><span class="num" id="s-fetched">0</span><span class="label">新增</span></div>
         <div class="stat"><span class="num" id="s-queued">0</span><span class="label">待抓</span></div>
         <div class="stat bad"><span class="num" id="s-failed">0</span><span class="label">失败</span></div>
         <div class="stat"><span class="num" id="s-dup">0</span><span class="label">去重</span></div>
         <div class="stat"><span class="num" id="s-blocked">0</span><span class="label">robots</span></div>
         <div class="stat"><span class="num" id="s-pdf">0</span><span class="label">PDF</span></div>
+        <div class="stat"><span class="num" id="s-changed">0</span><span class="label">变更</span></div>
+        <div class="stat"><span class="num" id="s-unchanged">0</span><span class="label">未变</span></div>
       </div>
     </section>
 
@@ -126,6 +128,7 @@
           <option value="">全部站点</option>
         </select>
         <label class="check"><input id="only-new" type="checkbox"> 只看本次新增</label>
+        <label class="check"><input id="changed-only" type="checkbox"> 只看有变化</label>
         <span class="spacer"></span>
         <span class="hint" id="new-hint">本次新增 0</span>
       </div>

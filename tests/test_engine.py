@@ -177,7 +177,7 @@ def test_stop_before_run(build):
     assert storage.count() == 0
 
 
-def test_rerun_counts_duplicates(build):
+def test_rerun_counts_unchanged(build):
     route = {f"{BASE}/": html()}
     engine, storage = build(route)
     engine.run()
@@ -187,7 +187,7 @@ def test_rerun_counts_duplicates(build):
 
     assert engine.stats.fetched == 1
     assert engine_again.stats.fetched == 0
-    assert engine_again.stats.dup == 1
+    assert engine_again.stats.unchanged == 1
     assert storage.count() == 1
 
 def test_crawl_delay_from_robots_is_applied(build):
@@ -257,3 +257,22 @@ def test_best_first_prefers_article_links(build):
 
     assert calls[0] == f"{BASE}/"
     assert calls[1] == f"{BASE}/news/1"
+
+
+def test_change_detected_on_second_run(build):
+    route = {f"{BASE}/": "<html><body><p>第一版内容</p></body></html>"}
+    engine, storage = build(route)
+    engine.run()
+    assert engine.stats.fetched == 1
+
+    route[f"{BASE}/"] = "<html><body><p>第二版内容，改过了</p></body></html>"
+    engine_again, _ = build(route)
+    engine_again.run()
+
+    assert engine_again.stats.changed == 1
+    assert engine_again.stats.fetched == 0
+    row = storage.query()[0]
+    assert row["version"] == 2
+    assert row["change_count"] == 1
+    assert storage.count_versions() == 2
+    assert len(storage.list_versions(f"{BASE}/")) == 2

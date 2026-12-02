@@ -141,12 +141,16 @@ def create_app(service: CrawlService | None = None) -> Flask:
     def summary():
         """页头显示用：总条数、PDF 数、最新一次运行新增了多少。"""
         run_id = service.storage.latest_run_id()
+        runs = service.storage.list_runs(1)
+        latest = runs[0] if runs else {}
         return jsonify(
             {
                 "total": service.storage.count(),
                 "pdf": service.storage.count_pdf(),
                 "latest_run_id": run_id,
-                "new_in_latest": service.storage.count_by_run(run_id),
+                "new_in_latest": latest.get("fetched", 0),
+                "changed_in_latest": latest.get("changed", 0),
+                "last_run": latest,
                 "state": service.state(),
             }
         )
@@ -166,9 +170,11 @@ def create_app(service: CrawlService | None = None) -> Flask:
         site = request.args.get("site", default="")
         keyword = request.args.get("keyword", default="")
         only_new = request.args.get("only_new", default="0") in ("1", "true", "yes")
+        changed_only = request.args.get("changed_only", default="0") in ("1", "true", "yes")
         return jsonify(
             service.storage.query(
-                limit=limit, site=site, keyword=keyword, only_new=only_new
+                limit=limit, site=site, keyword=keyword,
+                only_new=only_new, changed_only=changed_only,
             )
         )
 
