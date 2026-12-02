@@ -45,6 +45,9 @@ class FakeStorage:
     def sites(self):
         return ["a.com"]
 
+    def list_versions(self, url, limit=50):
+        return [{"version": 2, "title": "第二版"}, {"version": 1, "title": "第一版"}]
+
 
 class FakeService:
     def __init__(self):
@@ -170,3 +173,12 @@ def test_results_forwards_filters(client, service):
 def test_clear(client, service):
     assert client.post("/api/clear").status_code == 200
     assert service.storage.cleared is True
+
+
+def test_versions_requires_url(client):
+    assert client.get("/api/versions").status_code == 400
+
+
+def test_versions_returns_history(client):
+    body = client.get("/api/versions?url=http://a.com/1").get_json()
+    assert body[0]["version"] == 2

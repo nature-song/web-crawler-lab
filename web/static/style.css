@@ -181,6 +181,17 @@ input:focus, select:focus {
 .switches label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 .switches input { width: auto; accent-color: var(--accent); }
 
+.presets { display: flex; align-items: center; gap: var(--s2); margin: var(--s2) 0 var(--s4); }
+.chip {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--ink-700);
+  color: var(--text-dim);
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 
 button, .link {
@@ -367,6 +378,42 @@ tbody td {
 
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: rgba(91, 140, 255, 0.05); color: var(--text); }
+tbody tr.clickable { cursor: pointer; }
+
+.drawer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: min(460px, 92vw);
+  background: var(--ink-800);
+  border-left: 1px solid var(--line);
+  box-shadow: -20px 0 40px rgba(0, 0, 0, 0.35);
+  padding: var(--s4) var(--s5);
+  overflow-y: auto;
+  z-index: 30;
+}
+
+.drawer-head { display: flex; justify-content: space-between; align-items: center; }
+.drawer-head h3 { margin: 0; font-size: 14px; }
+.drawer-head button {
+  width: 28px; height: 28px; padding: 0;
+  line-height: 1; font-size: 16px;
+}
+.drawer-body h4 { margin: var(--s4) 0 var(--s3); font-size: 15px; line-height: 1.5; }
+.drawer-body h5 { margin: var(--s5) 0 var(--s2); font-size: 12px; color: var(--text-mute); }
+.drawer-body dl { display: grid; grid-template-columns: 84px 1fr; gap: 6px var(--s3); margin: 0; font-size: 12px; }
+.drawer-body dt { color: var(--text-mute); }
+.drawer-body dd { margin: 0; color: var(--text-dim); word-break: break-all; }
+.drawer-body dd.mono { font-family: var(--mono); font-size: 11px; color: #8ea3c4; }
+.versions { list-style: none; margin: 0; padding: 0; }
+.versions li {
+  border-left: 2px solid var(--line);
+  padding: 6px 0 6px 10px;
+  margin-bottom: 6px;
+}
+.versions .ver { color: var(--accent); font-family: var(--mono); font-size: 12px; margin-right: 8px; }
+.versions .ver-time { color: var(--text-mute); font-size: 11px; }
+.versions .ver-title { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+.versions .ver-date { color: var(--text-mute); font-size: 11px; }
 td.url { font-family: var(--mono); font-size: 12px; color: #7f93b4; }
 
 .empty {

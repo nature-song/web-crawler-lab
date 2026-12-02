@@ -138,6 +138,8 @@ function addRow(row, prepend = true) {
     if (index === 4) td.className = "url";
     tr.appendChild(td);
   });
+  tr._row = row;
+  tr.classList.add("clickable");
   if (prepend) tbody.prepend(tr);
   else tbody.appendChild(tr);
   $("empty").hidden = tbody.childElementCount > 0;
@@ -256,6 +258,70 @@ function connectEvents() {
   };
 }
 
+function renderVersions(row, versions) {
+  if (!versions.length) {
+    return '<p class="hint">还没有版本记录</p>';
+  }
+  const items = versions
+    .map(
+      (item) => `
+      <li>
+        <span class="ver">v${item.version}</span>
+        <span class="ver-time">${item.created_at || ""}</span>
+        <div class="ver-title">${item.title || "（无标题）"}</div>
+        <div class="ver-date">${item.publish_date || "无日期"}</div>
+      </li>`
+    )
+    .join("");
+  return `<ol class="versions">${items}</ol>`;
+}
+
+async function showDetail(row) {
+  const body = $("detail-body");
+  body.innerHTML = `
+    <h4>${row.title || "（无标题）"}</h4>
+    <dl>
+      <dt>URL</dt><dd class="mono">${row.url}</dd>
+      <dt>站点</dt><dd>${row.site || "—"}</dd>
+      <dt>发表时间</dt><dd>${row.publish_date || "—"}</dd>
+      <dt>作者</dt><dd>${row.authors || "—"}</dd>
+      <dt>关键词</dt><dd>${row.keywords || "—"}</dd>
+      <dt>版本</dt><dd>第 ${row.version || 1} 版（变更 ${row.change_count || 0} 次）</dd>
+      <dt>首次 / 最近</dt><dd>${row.first_seen || "—"} / ${row.last_seen || "—"}</dd>
+      <dt>摘要</dt><dd>${row.abstract || "—"}</dd>
+    </dl>
+    <h5>版本历史</h5>
+    <div id="version-list"><p class="hint">加载中…</p></div>`;
+
+  $("detail").hidden = false;
+
+  try {
+    const resp = await fetch(`/api/versions?url=${encodeURIComponent(row.url)}`);
+    const versions = await resp.json();
+    $("version-list").innerHTML = renderVersions(row, versions);
+  } catch {
+    $("version-list").innerHTML = '<p class="hint">版本历史加载失败</p>';
+  }
+}
+
+$("rows").addEventListener("click", (event) => {
+  const tr = event.target.closest("tr");
+  if (tr && tr._row) showDetail(tr._row);
+});
+
+$("detail-close").addEventListener("click", () => { $("detail").hidden = true; });
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") $("detail").hidden = true;
+});
+
+document.querySelectorAll(".presets .chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    $("interval").value = chip.dataset.interval;
+    $("workers").value = chip.dataset.workers;
+  });
+});
+
 $("btn-start").addEventListener("click", startCrawl);
 
 $("btn-pause").addEventListener("click", async () => {
@@ -288,8 +354,19 @@ $("site-filter").addEventListener("change", loadResults);
 $("only-new").addEventListener("change", loadResults);
 $("changed-only").addEventListener("change", loadResults);
 
+async function openFromHash() {
+  const match = location.hash.match(/^#url=(.+)$/);
+  if (!match) return;
+  const target = decodeURIComponent(match[1]);
+  const resp = await fetch(`/api/results?limit=20&keyword=${encodeURIComponent(target)}`);
+  const rows = await resp.json();
+  const hit = rows.find((row) => row.url === target);
+  if (hit) showDetail(hit);
+}
+
 loadSites();
 loadResults();
 loadSummary();
 setState("idle");
+openFromHash();
 connectEvents();

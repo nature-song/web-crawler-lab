@@ -40,8 +40,14 @@
 
       <div class="field">
         <label for="seeds">种子 URL</label>
-        <input id="seeds" type="text" value="https://www.python.org/"
+        <input id="seeds" type="text" value="https://www.python.org/" list="seed-suggestions"
                placeholder="多个地址用空格分隔" autocomplete="off">
+        <datalist id="seed-suggestions">
+          <option value="https://www.python.org/"></option>
+          <option value="https://docs.python.org/3/"></option>
+          <option value="https://news.ycombinator.com/"></option>
+          <option value="https://www.ruanyifeng.com/blog/"></option>
+        </datalist>
       </div>
 
       <div class="grid">
@@ -69,6 +75,13 @@
           <label for="interval">间隔（秒）</label>
           <input id="interval" type="number" value="0.5" min="0.1" max="10" step="0.1">
         </div>
+      </div>
+
+      <div class="presets">
+        <span class="hint">速度档位</span>
+        <button type="button" class="chip" data-interval="1" data-workers="4">保守</button>
+        <button type="button" class="chip" data-interval="0.3" data-workers="8">标准</button>
+        <button type="button" class="chip" data-interval="0.05" data-workers="16">高速</button>
       </div>
 
       <div class="switches">
@@ -146,6 +159,14 @@
       </div>
     </section>
   </main>
+
+  <aside id="detail" class="drawer" hidden>
+    <div class="drawer-head">
+      <h3>页面详情</h3>
+      <button id="detail-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="detail-body" class="drawer-body"></div>
+  </aside>
 
   <script src="/static/app.js"></script>
 </body>

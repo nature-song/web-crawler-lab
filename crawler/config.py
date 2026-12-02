@@ -29,10 +29,10 @@ class CrawlConfig:
             return False, "最大深度需在 0~10 之间"
         if not 1 <= self.max_pages <= 10000:
             return False, "最大页数需在 1~10000 之间"
-        if not 0.1 <= self.interval <= 10:
-            return False, "请求间隔需在 0.1~10 秒之间"
-        if not 1 <= self.workers <= 8:
-            return False, "并发数需在 1~8 之间"
+        if not 0.05 <= self.interval <= 10:
+            return False, "请求间隔需在 0.05~10 秒之间"
+        if not 1 <= self.workers <= 16:
+            return False, "并发数需在 1~16 之间"
         if not 1 <= self.timeout <= 60:
             return False, "超时需在 1~60 秒之间"
         if not 0 <= self.retries <= 5:

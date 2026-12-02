@@ -38,7 +38,7 @@ web/         Web 界面（主入口）
 ui/          Tkinter 桌面版，只负责显示与收集输入
   app.py       主窗口：布局 + 状态机 + 事件桥（queue + after）
   widgets.py   参数 / 统计 / 日志 / 结果表 四个面板
-tests/       pytest，129 个用例
+tests/       pytest，131 个用例
 ```
 
 **依赖方向**：`ui → crawler`，反向禁止。`crawler` 内部所有模块只能 import `models / config / url_utils`。
@@ -64,11 +64,11 @@ git add -A; git commit -m "feat: ..."; git push
 
 ## 当前进度与下一步
 
-已完成：核心引擎 + Tkinter 桌面版 + Flask Web 版 + M2 核心（129 个测试、ruff 零告警）。
+已完成：核心引擎 + Tkinter 桌面版 + Flask Web 版 + M2 核心与收尾（131 个测试、ruff 零告警）。
 三个入口：`python run_web.py`（浏览器）/ `python run.py`（桌面）/ `python -m crawler.cli`（命令行）。
 M2 已完成：`runs` 运行记录、`pages.run_id` 新增判定、**变更检测**（正文指纹 + `page_versions`）、关键词/站点/只看新增/只看有变化筛选、新/变徽标；
 并修掉外部审查发现的三处问题（best 优先级未生效、空 HTML 崩溃、运行中可清空）。
-下一步：M2 剩余（排序、详情+版本历史、Excel 导出）→ M3 看板与任务历史页 → M4 定时与提醒 → M5 打磨。
+详情抽屉（含版本历史）与速度档位已上线；下一步：表头排序、Excel 导出 → M3 看板与任务历史页 → M4 定时与提醒 → M5 打磨。
 质量基线：pytest 全绿 + `python -m ruff check crawler ui web tests run.py run_web.py` 零错误，缺一不可。
 
 ## 不要做的事

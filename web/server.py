@@ -160,6 +160,13 @@ def create_app(service: CrawlService | None = None) -> Flask:
         limit = request.args.get("limit", default=20, type=int)
         return jsonify(service.storage.list_runs(limit))
 
+    @app.get("/api/versions")
+    def versions():
+        url = request.args.get("url", default="")
+        if not url:
+            return jsonify({"error": "缺少 url 参数"}), 400
+        return jsonify(service.storage.list_versions(url, limit=50))
+
     @app.get("/api/sites")
     def sites():
         return jsonify(service.storage.sites())

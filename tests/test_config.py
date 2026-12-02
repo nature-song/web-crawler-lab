@@ -20,7 +20,7 @@ def test_validate_empty_seeds():
         ("max_depth", 11),
         ("max_pages", 0),
         ("interval", 0),
-        ("workers", 9),
+        ("workers", 17),
         ("timeout", 0),
         ("retries", 6),
     ],
