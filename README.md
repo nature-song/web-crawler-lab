@@ -61,6 +61,7 @@ Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1
 │  ├─ server.py             # Flask 路由、SSE 事件流、服务层
 │  └─ static/               # index.html / app.js / style.css
 ├─ ui/                      # 桌面界面（Tkinter）
+├─ testsite/                # 本地测试站点（断网演示、边界用例，见 testsite/README.md）
 ├─ tests/                   # 单元测试，test_*.py 会被自动收集
 ├─ docs/                    # 设计文档、命令手册
 ├─ data/                    # crawl.db（运行后生成，不进 git）
@@ -154,7 +155,7 @@ M1（Web 界面）与 M2 核心（运行记录、新增判定、**变更检测**
 1. **M2 剩余**：表头排序、批量导出 Excel
 2. **M3 看板 + 任务历史页**：`runs` 列表、4 张统计图
 3. **M4 主动提醒**：定时任务、变更通知（邮件/桌面）
-4. **M5 打磨**：空状态、打包 exe、本地演示站点
+4. **M5 打磨**：空状态、打包 exe、~~本地演示站点~~（✅ 已完成，见 `testsite/`）
 
 ## 八、合规说明
 

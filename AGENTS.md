@@ -8,7 +8,7 @@
 不是通用爬虫平台，定位是"固定盯几个站，告诉我什么变了"。
 
 **当前进度**：M1（能采能看）+ M2（运行记录、新增判定、变更检测、版本历史、检索筛选）已完成。
-131 个测试全绿，ruff 零告警，最新提交 `6efa017`。
+131 个测试全绿，ruff 零告警，最新提交 `58c00c2`。本地测试站点 `testsite/` 已就位。
 
 ## 1. 现在能做什么（用户视角）
 
@@ -49,6 +49,7 @@
 | `crawler/storage.py` | SQLite：pages/runs/page_versions/log | **单写者**、批量提交、迁移先加列 |
 | `crawler/engine.py` | 调度主循环 | 调度线程写库/入队，worker 只做 IO+解析 |
 | `crawler/cli.py` | 命令行入口 | 演示兜底 |
+| `testsite/` | 本地测试站点（静态 HTML） | 断网演示、robots/PDF/深链/兜底边界用例 |
 | `web/server.py` | Flask 路由 + SSE + `CrawlService` | 事件协议见下 |
 | `web/static/` | 单页界面（无构建链、无 CDN） | 深色设计系统在 style.css 顶部 |
 | `ui/` | Tkinter 桌面版（备用） | 与 web 共用同一个引擎 |
