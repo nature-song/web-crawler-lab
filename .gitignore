@@ -44,6 +44,9 @@ dist/
 !tests/**/*.pdf
 报告/
 
+# ===== 工具产生的笔记 =====
+.workbuddy/
+
 # ===== 系统文件 =====
 Thumbs.db
 desktop.ini

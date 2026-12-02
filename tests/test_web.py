@@ -50,6 +50,7 @@ class FakeService:
         self.stopped = False
         self.paused = False
         self.resumed = False
+        self.state_value = "idle"
 
     def start(self, cfg):
         self.started_with = cfg
@@ -68,7 +69,7 @@ class FakeService:
         return {"fetched": 3, "queued": 7}
 
     def state(self):
-        return "running"
+        return self.state_value
 
 
 @pytest.fixture
@@ -130,8 +131,14 @@ def test_export_csv_has_bom(client):
     assert "测试标题" in resp.data.decode("utf-8-sig")
 
 
-def test_health(client):
+def test_health(client, service):
+    service.state_value = "running"
     assert client.get("/api/health").get_json()["state"] == "running"
+
+
+def test_clear_blocked_while_running(client, service):
+    service.state_value = "running"
+    assert client.post("/api/clear").status_code == 409
 
 
 def test_summary(client):

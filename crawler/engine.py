@@ -23,6 +23,7 @@ from .models import FetchResult, Page, Stats, Task
 from .parser import Parser
 from .ratelimit import DomainRateLimiter
 from .robots import RobotsCache
+from .scoring import task_priority
 from .storage import Storage
 from .url_utils import host_of, normalize_url, should_visit
 
@@ -268,6 +269,11 @@ class CrawlEngine:
             log.debug("跳过非 HTML %s", fetch.url)
             return
 
+        if result.page is None:          # HTML 为空或解析没产出，不能当成正常页处理
+            self.stats.skipped += 1
+            log.warning("空页面，跳过 %s", fetch.url)
+            return
+
         self._store_page(result, fetch)
         self._enqueue_links(result)
 
@@ -314,7 +320,8 @@ class CrawlEngine:
             if not allowed:
                 log.debug("过滤链接 %s (%s)", url, reason)
                 continue
-            task = Task(url=url, depth=child_depth, parent=result.task.url)
+            task = Task(url=url, depth=child_depth, parent=result.task.url,
+                        priority=task_priority(url, child_depth))
             if not self.frontier.push(task):
                 self.stats.dup += 1
 

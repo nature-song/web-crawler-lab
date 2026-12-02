@@ -22,7 +22,7 @@ def html(*hrefs):
     return f"<html><head><title>页面</title></head><body>{links}</body></html>"
 
 
-def make_fetcher(route):
+def make_fetcher(route, calls=None):
     """用字典模拟一个站点：url -> HTML 字符串 / FetchResult / 不存在。"""
 
     class FakeFetcher:
@@ -30,6 +30,8 @@ def make_fetcher(route):
             self.cfg = cfg
 
         def fetch(self, url):
+            if calls is not None:
+                calls.append(url)
             item = route.get(url)
             if item is None:
                 return FetchResult(url, "error", 404, error="HTTP 404")
@@ -44,7 +46,7 @@ def make_fetcher(route):
 def build(tmp_path):
     created = []
 
-    def _build(route, robots_text="", **overrides):
+    def _build(route, robots_text="", calls=None, **overrides):
         data = {
             "seeds": [f"{BASE}/"],
             "workers": 1,
@@ -61,7 +63,7 @@ def build(tmp_path):
             cfg,
             storage=storage,
             robots=robots,
-            fetcher_factory=make_fetcher(route),
+            fetcher_factory=make_fetcher(route, calls),
         )
         return engine, storage
 
@@ -231,3 +233,27 @@ def test_second_run_marks_no_new_pages(build):
 
     assert storage.count() == 2
     assert storage.query(only_new=True) == []
+
+
+def test_empty_html_is_skipped(build):
+    route = {f"{BASE}/": FetchResult(f"{BASE}/", "html", 200, html="", content_type="text/html")}
+    engine, storage = build(route)
+    engine.run()
+
+    assert engine.stats.fetched == 0
+    assert engine.stats.skipped == 1
+    assert storage.count() == 0
+
+
+def test_best_first_prefers_article_links(build):
+    calls = []
+    route = {
+        f"{BASE}/": html("/about", "/news/1"),
+        f"{BASE}/about": html(),
+        f"{BASE}/news/1": html(),
+    }
+    engine, _ = build(route, strategy="best", calls=calls)
+    engine.run()
+
+    assert calls[0] == f"{BASE}/"
+    assert calls[1] == f"{BASE}/news/1"

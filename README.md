@@ -21,12 +21,13 @@
 | 信息抽取 | `crawler/parser.py` | 六字段抽取 + 抽新链接 | ✅ | 18 |
 | 存储 | `crawler/storage.py` | SQLite、`runs` 运行记录、查询、导出 | ✅ | 14 |
 | 日志 | `crawler/logger.py` | 文件 + 界面事件双通道 | ✅ | 2 |
-| 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，记录每次运行 | ✅ | 15 |
+| 优先级打分 | `crawler/scoring.py` | 最佳优先的启发式打分（文章类加分、深度扣分） | ✅ | 3 |
+| 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，记录每次运行 | ✅ | 17 |
 | 命令行 | `crawler/cli.py` | 不启动界面的入口 | ✅ | — |
 | 桌面界面 | `ui/app.py` + `ui/widgets.py` | Tkinter：参数、启停、进度、日志、结果表 | ✅ | — |
-| Web 界面 | `web/server.py` + `web/static/` | Flask + SSE：表单、实时日志、检索筛选、新增标记 | ✅ | 13 |
+| Web 界面 | `web/server.py` + `web/static/` | Flask + SSE：表单、实时日志、检索筛选、新增标记 | ✅ | 14 |
 
-**当前 116 个单元测试全部通过，ruff 零告警。**
+**当前 122 个单元测试全部通过，ruff 零告警。**
 
 Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1:5000）：
 

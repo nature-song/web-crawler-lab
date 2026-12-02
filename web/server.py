@@ -192,6 +192,8 @@ def create_app(service: CrawlService | None = None) -> Flask:
 
     @app.post("/api/clear")
     def clear():
+        if service.state() == "running":
+            return jsonify({"error": "采集进行中，先停止再清空"}), 409
         service.storage.clear()
         return jsonify({"ok": True})
 
