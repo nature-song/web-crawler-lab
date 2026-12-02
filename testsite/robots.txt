@@ -1,0 +1,8 @@
+# 本地测试站点的 robots.txt
+# 作用：给爬虫一个"应该遵守"的边界，用来验证 robots 解析与遵守功能。
+# 规则：禁止抓 /admin/ 和 /tmp/ 目录；其余放开；请求间隔至少 1 秒。
+
+User-agent: *
+Disallow: /admin/
+Disallow: /tmp/
+Crawl-delay: 1

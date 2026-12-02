@@ -42,6 +42,7 @@ dist/
 *.docx
 *.pdf
 !tests/**/*.pdf
+!testsite/**/*.pdf
 报告/
 
 # ===== 工具产生的笔记 =====

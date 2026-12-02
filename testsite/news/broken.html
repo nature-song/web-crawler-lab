@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>畸形 HTML 页面</title>
+</head>
+<body>
+  <h1>畸形 HTML 测试
+  <p>这段 <b>故意不闭合</b> 的标签，用来测试解析器的容错能力。
+  <div>
+    <p>BeautifulSoup 的 lxml 解析器能自动修复大多数标签错误，所以这一页应当能被正常抽取，而不是让爬虫崩溃。
+  <ul>
+    <li>没有闭合的列表项
+    <li>又一个
+  </div>
+</body>
+</html>

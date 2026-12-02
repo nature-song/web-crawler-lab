@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="本地测试站点首页，用于验证爬虫的种子抓取、链接提取与 URL 规范化。">
+  <meta name="keywords" content="爬虫, 测试, 网络系统实践">
+  <title>测试站点首页</title>
+</head>
+<body>
+  <h1>测试站点首页</h1>
+  <p>这是本地演示站点的入口页。下面的链接覆盖了爬虫要处理的各种情况，用于验收不同功能点。</p>
+
+  <h2>新闻（完整 meta，测六字段抽取）</h2>
+  <ul>
+    <li><a href="/news/p1.html">新闻一</a></li>
+    <li><a href="/news/p2.html">新闻二</a></li>
+    <li><a href="/news/p3.html">新闻三</a></li>
+    <li><a href="/news/p4.html">新闻四</a></li>
+    <li><a href="/news/p5.html">新闻五</a></li>
+  </ul>
+
+  <h2>边界用例（测兜底与容错）</h2>
+  <ul>
+    <li><a href="/news/no_meta.html">无 meta 的页面（只有 h1）</a></li>
+    <li><a href="/news/broken.html">畸形 HTML（测解析容错）</a></li>
+    <li><a href="/files/report.pdf">一份 PDF 报告（测 PDF 识别）</a></li>
+  </ul>
+
+  <h2>深链（测最大深度与 DFS 深井）</h2>
+  <ul>
+    <li><a href="/deep/d1.html">深层链路入口（一路链到 d20）</a></li>
+  </ul>
+
+  <h2>各种"不该抓"的链接</h2>
+  <ul>
+    <li><a href="/admin/secret.html">管理员区（robots 禁止）</a></li>
+    <li><a href="/tmp/tmp.html">临时区（robots 禁止）</a></li>
+    <li><a href="/not-exist-404.html">不存在的页面（测 404）</a></li>
+    <li><a href="https://www.python.org/">外站链接（测同域限制）</a></li>
+    <li><a href="https://www.python.org/downloads/?utm_source=test&amp;utm_medium=home">带 utm 参数的外站（测参数清理）</a></li>
+    <li><a href="javascript:void(0)">javascript 伪链接（应跳过）</a></li>
+    <li><a href="#top">纯锚点（应跳过）</a></li>
+    <li><a href="/news/p1.html" rel="nofollow">nofollow 链接（应跳过）</a></li>
+  </ul>
+</body>
+</html>
