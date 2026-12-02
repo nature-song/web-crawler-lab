@@ -9,24 +9,39 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo">◎</span>
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8fb0ff" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+          <path d="M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path>
+        </svg>
+      </div>
       <div>
         <h1>网络爬虫工作台</h1>
         <p class="sub">采集 · 清洗 · 检索 · 导出</p>
       </div>
     </div>
-    <div class="status">
-      <span id="state-pill" class="pill idle">空闲</span>
-      <span id="clock" class="clock">00:00</span>
+    <div class="topbar-right">
+      <span class="meta" id="db-meta">data/crawl.db</span>
+      <span class="status-pill idle" id="state-pill">
+        <span class="dot"></span><span id="state-text">空闲</span>
+      </span>
+      <span class="meta" id="clock">00:00</span>
     </div>
   </header>
 
   <main class="layout">
     <section class="card params">
-      <h2>任务配置</h2>
-      <div class="field wide">
+      <div class="card-head">
+        <h2>任务配置</h2>
+        <span class="hint">robots 默认开启</span>
+      </div>
+
+      <div class="field">
         <label for="seeds">种子 URL</label>
-        <input id="seeds" type="text" value="https://www.python.org/" placeholder="多个地址用空格分隔">
+        <input id="seeds" type="text" value="https://www.python.org/"
+               placeholder="多个地址用空格分隔" autocomplete="off">
       </div>
 
       <div class="grid">
@@ -66,18 +81,24 @@
         <button id="btn-pause" class="ghost" disabled>暂停</button>
         <button id="btn-stop" class="ghost" disabled>停止</button>
         <button id="btn-clear" class="ghost">清空结果</button>
-        <a id="btn-export" class="ghost link" href="/api/export.csv">导出 CSV</a>
+        <a id="btn-export" class="link" href="/api/export.csv">导出 CSV</a>
       </div>
     </section>
 
     <section class="card metrics">
-      <h2>运行状态</h2>
+      <div class="card-head">
+        <h2>运行状态</h2>
+        <span class="hint" id="progress-hint">未开始</span>
+      </div>
       <div class="progress"><div id="progress-bar"></div></div>
-      <p class="progress-text"><span id="progress-text">0 / 0</span></p>
+      <div class="progress-row">
+        <span id="progress-text">0 / 0</span>
+        <span id="rate-text">—</span>
+      </div>
       <div class="stat-grid">
-        <div class="stat"><span class="num" id="s-fetched">0</span><span class="label">已抓</span></div>
+        <div class="stat hot"><span class="num" id="s-fetched">0</span><span class="label">已抓</span></div>
         <div class="stat"><span class="num" id="s-queued">0</span><span class="label">待抓</span></div>
-        <div class="stat"><span class="num" id="s-failed">0</span><span class="label">失败</span></div>
+        <div class="stat bad"><span class="num" id="s-failed">0</span><span class="label">失败</span></div>
         <div class="stat"><span class="num" id="s-dup">0</span><span class="label">去重</span></div>
         <div class="stat"><span class="num" id="s-blocked">0</span><span class="label">robots</span></div>
         <div class="stat"><span class="num" id="s-pdf">0</span><span class="label">PDF</span></div>
@@ -85,12 +106,25 @@
     </section>
 
     <section class="card log-card">
-      <h2>运行日志 <span class="hint">最新 500 条</span></h2>
-      <div id="log" class="log"></div>
+      <div class="card-head">
+        <h2>运行日志</h2>
+        <span class="hint">最近 500 条</span>
+      </div>
+      <div id="log" class="log">
+        <div id="log-empty" class="empty">开始采集后，这里会实时滚动日志</div>
+      </div>
     </section>
 
     <section class="card table-card">
-      <h2>采集结果 <span id="row-count" class="hint">0 条</span></h2>
+      <div class="card-head">
+        <h2>采集结果</h2>
+        <span class="hint" id="row-count">0 条</span>
+      </div>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="搜索标题 / 摘要 / URL，回车或停顿即查" autocomplete="off">
+        <span class="spacer"></span>
+        <span class="hint">双击行可查看详情（后续版本）</span>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -98,6 +132,10 @@
           </thead>
           <tbody id="rows"></tbody>
         </table>
+        <div id="empty" class="empty">
+          <strong>还没有数据</strong>
+          <span>在上面填好种子地址，点「开始采集」</span>
+        </div>
       </div>
     </section>
   </main>

@@ -137,6 +137,17 @@ def create_app(service: CrawlService | None = None) -> Flask:
     def stats():
         return jsonify(service.snapshot())
 
+    @app.get("/api/summary")
+    def summary():
+        """页头显示用：库里共多少条、有多少 PDF。"""
+        return jsonify(
+            {
+                "total": service.storage.count(),
+                "pdf": service.storage.count_pdf(),
+                "state": service.state(),
+            }
+        )
+
     @app.get("/api/results")
     def results():
         limit = request.args.get("limit", default=200, type=int)

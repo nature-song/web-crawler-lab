@@ -13,17 +13,20 @@ const STATE_TEXT = {
 let startedAt = 0;
 let timer = null;
 let pageLimit = 50;
+let fetchedCount = 0;
+let searchTimer = null;
 
 function setState(state) {
-  const pill = $("state-pill");
-  pill.textContent = STATE_TEXT[state] || state;
-  pill.className = "pill " + state;
+  $("state-pill").className = `status-pill ${state}`;
+  $("state-text").textContent = STATE_TEXT[state] || state;
 
   const busy = state === "running" || state === "paused" || state === "stopping";
   $("btn-start").disabled = busy;
   $("btn-pause").disabled = !(state === "running" || state === "paused");
   $("btn-stop").disabled = !(state === "running" || state === "paused");
   $("btn-pause").textContent = state === "paused" ? "继续" : "暂停";
+  $("progress-hint").textContent =
+    { idle: "未开始", running: "采集中", paused: "已暂停", stopping: "收尾中", finished: "已完成" }[state] || "";
 
   if (!busy && timer) {
     clearInterval(timer);
@@ -50,12 +53,9 @@ async function post(url) {
 }
 
 async function startCrawl() {
-  $("log").innerHTML = "";
-  $("rows").innerHTML = "";
-  $("row-count").textContent = "0 条";
-
   const body = readForm();
   pageLimit = body.max_pages || 1;
+  fetchedCount = 0;
 
   const resp = await fetch("/api/crawl/start", {
     method: "POST",
@@ -67,6 +67,12 @@ async function startCrawl() {
     alert(data.error || "启动失败");
     return;
   }
+
+  $("log").innerHTML = "";
+  $("rows").innerHTML = "";
+  $("empty").hidden = false;
+  $("row-count").textContent = "0 条";
+
   startedAt = Date.now();
   setState("running");
   timer = setInterval(tick, 500);
@@ -79,10 +85,14 @@ function tick() {
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
   $("clock").textContent = `${mm}:${ss}`;
+  if (seconds > 0) {
+    $("rate-text").textContent = `${(fetchedCount / seconds).toFixed(2)} 页/秒`;
+  }
 }
 
 function appendLog(level, message, time) {
   const box = $("log");
+  $("log-empty")?.remove();
   const line = document.createElement("div");
   line.className = "line " + (level === "WARN" ? "warn" : level === "ERROR" ? "error" : "");
 
@@ -110,11 +120,13 @@ function addRow(row, prepend = true) {
   [row.title, row.authors, row.publish_date, row.site, row.url].forEach((value, index) => {
     const td = document.createElement("td");
     td.textContent = value || "—";
+    td.title = value || "";
     if (index === 4) td.className = "url";
     tr.appendChild(td);
   });
   if (prepend) tbody.prepend(tr);
   else tbody.appendChild(tr);
+  $("empty").hidden = tbody.childElementCount > 0;
   $("row-count").textContent = `${tbody.childElementCount} 条`;
 }
 
@@ -123,18 +135,30 @@ function updateStats(stats) {
     const el = $(`s-${key}`);
     if (el) el.textContent = stats[key] ?? 0;
   }
-  const fetched = Number(stats.fetched || 0);
-  const percent = Math.min(100, (fetched / Math.max(pageLimit, 1)) * 100);
+  fetchedCount = Number(stats.fetched || 0);
+  const percent = Math.min(100, (fetchedCount / Math.max(pageLimit, 1)) * 100);
   $("progress-bar").style.width = `${percent}%`;
-  $("progress-text").textContent = `${fetched} / ${pageLimit}`;
+  $("progress-text").textContent = `${fetchedCount} / ${pageLimit}`;
 }
 
-async function loadResults() {
-  const resp = await fetch("/api/results?limit=100");
+async function loadSummary() {
+  try {
+    const resp = await fetch("/api/summary");
+    const summary = await resp.json();
+    $("db-meta").textContent = `data/crawl.db · ${summary.total} 条`;
+  } catch {
+    /* 服务没起来时静默，避免刷屏报错 */
+  }
+}
+
+async function loadResults(keyword = "") {
+  const query = keyword ? `&keyword=${encodeURIComponent(keyword)}` : "";
+  const resp = await fetch(`/api/results?limit=100${query}`);
   const rows = await resp.json();
   $("rows").innerHTML = "";
   rows.slice().reverse().forEach((row) => addRow(row, false));
   $("row-count").textContent = `${rows.length} 条`;
+  $("empty").hidden = rows.length > 0;
 }
 
 function connectEvents() {
@@ -162,6 +186,7 @@ function connectEvents() {
         break;
       case "done":
         appendLog("INFO", "本轮采集结束", "");
+        loadSummary();
         break;
       default:
         break;
@@ -187,9 +212,18 @@ $("btn-clear").addEventListener("click", async () => {
   await post("/api/clear");
   $("rows").innerHTML = "";
   $("row-count").textContent = "0 条";
+  $("empty").hidden = false;
   appendLog("INFO", "已清空结果", "");
+  loadSummary();
+});
+
+$("search").addEventListener("input", (event) => {
+  clearTimeout(searchTimer);
+  const keyword = event.target.value.trim();
+  searchTimer = setTimeout(() => loadResults(keyword), 250);
 });
 
 loadResults();
+loadSummary();
 setState("idle");
 connectEvents();

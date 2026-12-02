@@ -23,6 +23,12 @@ class FakeStorage:
     def clear(self):
         self.cleared = True
 
+    def count(self):
+        return 1
+
+    def count_pdf(self):
+        return 0
+
 
 class FakeService:
     def __init__(self):
@@ -113,6 +119,12 @@ def test_export_csv_has_bom(client):
 
 def test_health(client):
     assert client.get("/api/health").get_json()["state"] == "running"
+
+
+def test_summary(client):
+    body = client.get("/api/summary").get_json()
+    assert body["total"] == 1
+    assert body["pdf"] == 0
 
 
 def test_clear(client, service):
