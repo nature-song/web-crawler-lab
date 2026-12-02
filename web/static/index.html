@@ -121,9 +121,13 @@
         <span class="hint" id="row-count">0 条</span>
       </div>
       <div class="toolbar">
-        <input id="search" type="search" placeholder="搜索标题 / 摘要 / URL，回车或停顿即查" autocomplete="off">
+        <input id="search" type="search" placeholder="搜索标题 / 摘要 / URL" autocomplete="off">
+        <select id="site-filter" aria-label="按站点筛选">
+          <option value="">全部站点</option>
+        </select>
+        <label class="check"><input id="only-new" type="checkbox"> 只看本次新增</label>
         <span class="spacer"></span>
-        <span class="hint">双击行可查看详情（后续版本）</span>
+        <span class="hint" id="new-hint">本次新增 0</span>
       </div>
       <div class="table-wrap">
         <table>

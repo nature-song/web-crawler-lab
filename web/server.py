@@ -139,21 +139,38 @@ def create_app(service: CrawlService | None = None) -> Flask:
 
     @app.get("/api/summary")
     def summary():
-        """页头显示用：库里共多少条、有多少 PDF。"""
+        """页头显示用：总条数、PDF 数、最新一次运行新增了多少。"""
+        run_id = service.storage.latest_run_id()
         return jsonify(
             {
                 "total": service.storage.count(),
                 "pdf": service.storage.count_pdf(),
+                "latest_run_id": run_id,
+                "new_in_latest": service.storage.count_by_run(run_id),
                 "state": service.state(),
             }
         )
+
+    @app.get("/api/runs")
+    def runs():
+        limit = request.args.get("limit", default=20, type=int)
+        return jsonify(service.storage.list_runs(limit))
+
+    @app.get("/api/sites")
+    def sites():
+        return jsonify(service.storage.sites())
 
     @app.get("/api/results")
     def results():
         limit = request.args.get("limit", default=200, type=int)
         site = request.args.get("site", default="")
         keyword = request.args.get("keyword", default="")
-        return jsonify(service.storage.query(limit=limit, site=site, keyword=keyword))
+        only_new = request.args.get("only_new", default="0") in ("1", "true", "yes")
+        return jsonify(
+            service.storage.query(
+                limit=limit, site=site, keyword=keyword, only_new=only_new
+            )
+        )
 
     @app.get("/api/export.csv")
     def export_csv():

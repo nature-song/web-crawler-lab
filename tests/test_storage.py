@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from crawler.config import CrawlConfig
 from crawler.models import Page
 from crawler.storage import Storage
 
@@ -112,3 +113,56 @@ def test_context_manager(tmp_path):
         storage.save(make_page())
     with Storage(path) as storage:          # 重新打开，数据还在
         assert storage.count() == 1
+
+
+def test_run_lifecycle(store):
+    cfg = CrawlConfig(seeds=["http://a.com/"])
+    run_id = store.start_run(cfg)
+    assert run_id == 1
+    assert store.latest_run_id() == 1
+
+    store.finish_run(run_id, fetched=3, failed=1, dup=2, pdf=0, elapsed_ms=500)
+    run = store.list_runs()[0]
+    assert run["fetched"] == 3
+    assert run["finished_at"]
+
+
+def test_only_new_filters_by_run(store):
+    cfg = CrawlConfig(seeds=["http://a.com/"])
+    first = store.start_run(cfg)
+    store.save(make_page("http://a.com/1", run_id=first))
+
+    second = store.start_run(cfg)
+    store.save(make_page("http://a.com/2", run_id=second))
+
+    assert store.count_by_run(second) == 1
+    assert [row["url"] for row in store.query(only_new=True)] == ["http://a.com/2"]
+
+
+def test_sites_sorted_by_count(store):
+    store.save(make_page("http://a.com/1", site="a.com"))
+    store.save(make_page("http://a.com/2", site="a.com"))
+    store.save(make_page("http://b.com/1", site="b.com"))
+    assert store.sites() == ["a.com", "b.com"]
+
+
+def test_migrates_database_created_before_run_id(tmp_path):
+    """老版本建的库没有 run_id 列，打开时要能自动补上。"""
+    import sqlite3
+
+    from crawler.storage import PAGES_SCHEMA
+
+    path = tmp_path / "old.db"
+    old_schema = PAGES_SCHEMA.replace(",\n    run_id       INTEGER DEFAULT 0", "")
+    conn = sqlite3.connect(path)
+    conn.executescript(old_schema)
+    conn.commit()
+    conn.close()
+
+    storage = Storage(path)
+    try:
+        columns = {row[1] for row in storage.conn.execute("PRAGMA table_info(pages)")}
+        assert "run_id" in columns
+        assert storage.count() == 0
+    finally:
+        storage.close()

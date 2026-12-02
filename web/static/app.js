@@ -15,6 +15,7 @@ let timer = null;
 let pageLimit = 50;
 let fetchedCount = 0;
 let searchTimer = null;
+let latestRunId = 0;
 
 function setState(state) {
   $("state-pill").className = `status-pill ${state}`;
@@ -77,6 +78,7 @@ async function startCrawl() {
   setState("running");
   timer = setInterval(tick, 500);
   tick();
+  setTimeout(loadSummary, 600);      // 等后端把 runs 记录写进去
 }
 
 function tick() {
@@ -119,7 +121,13 @@ function addRow(row, prepend = true) {
   const tr = document.createElement("tr");
   [row.title, row.authors, row.publish_date, row.site, row.url].forEach((value, index) => {
     const td = document.createElement("td");
-    td.textContent = value || "—";
+    if (index === 0 && latestRunId && row.run_id === latestRunId) {
+      const badge = document.createElement("span");
+      badge.className = "badge-new";
+      badge.textContent = "新";
+      td.appendChild(badge);
+    }
+    td.appendChild(document.createTextNode(value || "—"));
     td.title = value || "";
     if (index === 4) td.className = "url";
     tr.appendChild(td);
@@ -145,15 +153,42 @@ async function loadSummary() {
   try {
     const resp = await fetch("/api/summary");
     const summary = await resp.json();
+    latestRunId = summary.latest_run_id || 0;
     $("db-meta").textContent = `data/crawl.db · ${summary.total} 条`;
+    $("new-hint").textContent = `本次新增 ${summary.new_in_latest || 0}`;
   } catch {
     /* 服务没起来时静默，避免刷屏报错 */
   }
 }
 
-async function loadResults(keyword = "") {
-  const query = keyword ? `&keyword=${encodeURIComponent(keyword)}` : "";
-  const resp = await fetch(`/api/results?limit=100${query}`);
+async function loadSites() {
+  try {
+    const resp = await fetch("/api/sites");
+    const sites = await resp.json();
+    const select = $("site-filter");
+    const current = select.value;
+    select.innerHTML = '<option value="">全部站点</option>';
+    sites.forEach((site) => {
+      const option = document.createElement("option");
+      option.value = site;
+      option.textContent = site;
+      select.appendChild(option);
+    });
+    select.value = current;
+  } catch {
+    /* 同上 */
+  }
+}
+
+async function loadResults() {
+  const params = new URLSearchParams({ limit: "100" });
+  const keyword = $("search").value.trim();
+  const site = $("site-filter").value;
+  if (keyword) params.set("keyword", keyword);
+  if (site) params.set("site", site);
+  if ($("only-new").checked) params.set("only_new", "1");
+
+  const resp = await fetch(`/api/results?${params.toString()}`);
   const rows = await resp.json();
   $("rows").innerHTML = "";
   rows.slice().reverse().forEach((row) => addRow(row, false));
@@ -187,6 +222,8 @@ function connectEvents() {
       case "done":
         appendLog("INFO", "本轮采集结束", "");
         loadSummary();
+        loadSites();
+        loadResults();
         break;
       default:
         break;
@@ -217,12 +254,15 @@ $("btn-clear").addEventListener("click", async () => {
   loadSummary();
 });
 
-$("search").addEventListener("input", (event) => {
+$("search").addEventListener("input", () => {
   clearTimeout(searchTimer);
-  const keyword = event.target.value.trim();
-  searchTimer = setTimeout(() => loadResults(keyword), 250);
+  searchTimer = setTimeout(loadResults, 250);
 });
 
+$("site-filter").addEventListener("change", loadResults);
+$("only-new").addEventListener("change", loadResults);
+
+loadSites();
 loadResults();
 loadSummary();
 setState("idle");

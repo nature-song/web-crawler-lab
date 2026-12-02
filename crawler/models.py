@@ -37,6 +37,7 @@ class Page:
     elapsed_ms: int = 0
     ok: bool = True                # 解析成功与否，失败的页面也要留下来
     error: str = ""
+    run_id: int = 0                # 属于哪一次采集，用来判断"本次新增"
 
 
 @dataclass(slots=True)

@@ -9,7 +9,8 @@ class FakeStorage:
     def __init__(self):
         self.cleared = False
 
-    def query(self, limit=200, site="", keyword=""):
+    def query(self, limit=200, site="", keyword="", only_new=False):
+        self.last_query = {"limit": limit, "site": site, "keyword": keyword, "only_new": only_new}
         return [
             {
                 "url": "http://a.com/1",
@@ -28,6 +29,18 @@ class FakeStorage:
 
     def count_pdf(self):
         return 0
+
+    def latest_run_id(self):
+        return 1
+
+    def count_by_run(self, run_id):
+        return 1
+
+    def list_runs(self, limit=20):
+        return [{"id": 1, "fetched": 1, "finished_at": "2026-12-02 15:00:00"}]
+
+    def sites(self):
+        return ["a.com"]
 
 
 class FakeService:
@@ -125,6 +138,23 @@ def test_summary(client):
     body = client.get("/api/summary").get_json()
     assert body["total"] == 1
     assert body["pdf"] == 0
+    assert body["latest_run_id"] == 1
+    assert body["new_in_latest"] == 1
+
+
+def test_runs(client):
+    assert client.get("/api/runs").get_json()[0]["id"] == 1
+
+
+def test_sites(client):
+    assert client.get("/api/sites").get_json() == ["a.com"]
+
+
+def test_results_forwards_filters(client, service):
+    client.get("/api/results?only_new=1&site=a.com&keyword=标题")
+    assert service.storage.last_query["only_new"] is True
+    assert service.storage.last_query["site"] == "a.com"
+    assert service.storage.last_query["keyword"] == "标题"
 
 
 def test_clear(client, service):

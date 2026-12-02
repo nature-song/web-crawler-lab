@@ -301,7 +301,22 @@ button:disabled {
   flex-wrap: wrap;
 }
 
-.toolbar input[type="search"] { width: 260px; }
+.toolbar input[type="search"] { width: 240px; }
+.toolbar select { width: 180px; }
+.toolbar .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); cursor: pointer; }
+.toolbar .check input { width: auto; accent-color: var(--accent); }
+
+.badge-new {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #0a1020;
+  background: var(--ok);
+  vertical-align: 2px;
+}
 .toolbar .spacer { flex: 1; }
 
 .table-wrap {

@@ -61,6 +61,7 @@ class CrawlEngine:
         self.frontier = Frontier(cfg.strategy)
         self.parser = Parser()
         self.stats = Stats()
+        self.run_id = 0
         self.events = event_queue
 
         # 测试时可以换成假抓取器，正式运行时用真的 Fetcher
@@ -143,6 +144,7 @@ class CrawlEngine:
             url = normalize_url(seed)
             if url:
                 self.frontier.push(Task(url=url, depth=0))
+        self.run_id = self.storage.start_run(self.cfg)
         log.info("开始爬取：种子 %s 个，策略 %s，上限 %s 页",
                  len(self.cfg.seeds), self.cfg.strategy, self.cfg.max_pages)
         self.storage.log_event(
@@ -167,6 +169,15 @@ class CrawlEngine:
             f"pdf={self.stats.pdf} dup={self.frontier.dup}",
             elapsed_ms=int(elapsed * 1000),
         )
+        if self.run_id:
+            self.storage.finish_run(
+                self.run_id,
+                fetched=self.stats.fetched,
+                failed=self.stats.failed,
+                dup=self.frontier.dup,
+                pdf=self.stats.pdf,
+                elapsed_ms=int(elapsed * 1000),
+            )
         self._emit("done", self.snapshot())
         self._emit("state", "finished")
 
@@ -268,6 +279,7 @@ class CrawlEngine:
         page.parent_url = result.task.parent or ""
         page.fetched_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         page.content_type = fetch.content_type
+        page.run_id = self.run_id
         self.stats.bytes += len(fetch.html or "")
 
         inserted = self.storage.save(page)
@@ -281,8 +293,14 @@ class CrawlEngine:
         else:
             self.stats.failed += 1
         log.info("抓取成功 %s 深度=%s 耗时=%sms", page.url, page.depth, page.elapsed_ms)
-        self._emit("page", {"url": page.url, "title": page.title,
-                            "publish_date": page.publish_date, "site": page.site})
+        self._emit("page", {
+            "url": page.url,
+            "title": page.title,
+            "authors": page.authors,
+            "publish_date": page.publish_date,
+            "site": page.site,
+            "run_id": page.run_id,
+        })
         self._emit("stats", self.snapshot())
 
     def _enqueue_links(self, result: WorkResult) -> None:

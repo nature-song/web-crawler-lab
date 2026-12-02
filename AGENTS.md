@@ -27,7 +27,7 @@ crawler/     核心引擎，纯 Python，不含任何界面代码
   robots.py    robots.txt 解析（自研，支持 * 和 $）
   ratelimit.py 按域名限速
   parser.py    六字段抽取 + 链接提取
-  storage.py   SQLite 存取与 CSV 导出
+  storage.py   SQLite 存取、runs 运行记录、查询与 CSV 导出
   logger.py    日志（文件 + 事件队列）
   engine.py    调度主循环（线程池 + 统计）
   cli.py       命令行入口：python -m crawler.cli
@@ -37,7 +37,7 @@ web/         Web 界面（主入口）
 ui/          Tkinter 桌面版，只负责显示与收集输入
   app.py       主窗口：布局 + 状态机 + 事件桥（queue + after）
   widgets.py   参数 / 统计 / 日志 / 结果表 四个面板
-tests/       pytest，106 个用例
+tests/       pytest，116 个用例
 ```
 
 **依赖方向**：`ui → crawler`，反向禁止。`crawler` 内部所有模块只能 import `models / config / url_utils`。
@@ -63,9 +63,10 @@ git add -A; git commit -m "feat: ..."; git push
 
 ## 当前进度与下一步
 
-已完成：核心引擎 + Tkinter 桌面版 + Flask Web 版（106 个测试、ruff 零告警）。
+已完成：核心引擎 + Tkinter 桌面版 + Flask Web 版 + M2 第一批（116 个测试、ruff 零告警）。
 三个入口：`python run_web.py`（浏览器）/ `python run.py`（桌面）/ `python -m crawler.cli`（命令行）。
-下一步：按 docs/04 产品设计的 M2 → M5 推进（数据检索 → 看板与任务历史 → 增量采集 → 打磨）。
+M2 已完成：`runs` 运行记录、`pages.run_id` 新增判定、关键词/站点/只看新增筛选、NEW 徽标。
+下一步：M2 剩余（排序、详情、Excel 导出）→ M3 看板与任务历史页 → M4 增量监测 → M5 打磨。
 质量基线：pytest 全绿 + `python -m ruff check crawler ui web tests run.py run_web.py` 零错误，缺一不可。
 
 ## 不要做的事

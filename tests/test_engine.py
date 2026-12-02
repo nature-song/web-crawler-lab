@@ -207,3 +207,27 @@ def test_crawl_log_records_lifecycle(build):
     engine, storage = build(route)
     engine.run()
     assert storage.count_log() >= 2
+
+
+def test_run_is_recorded(build):
+    route = {f"{BASE}/": html()}
+    engine, storage = build(route)
+    engine.run()
+
+    runs = storage.list_runs()
+    assert len(runs) == 1
+    assert runs[0]["fetched"] == 1
+    assert runs[0]["finished_at"]
+    assert storage.query(limit=None)[0]["run_id"] == runs[0]["id"]
+
+
+def test_second_run_marks_no_new_pages(build):
+    route = {f"{BASE}/": html("/a"), f"{BASE}/a": html()}
+    engine, storage = build(route)
+    engine.run()
+
+    engine_again, _ = build(route)
+    engine_again.run()
+
+    assert storage.count() == 2
+    assert storage.query(only_new=True) == []
