@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='runs.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>运行记录</h1>
+    <p class="sub">每次采集的参数与统计，最新一次在最上面。</p>
+  </div>
+  <span class="hint" id="runs-count"></span>
+</div>
+
+<section class="card table-card">
+  <div class="table-wrap">
+    <table class="runs-table">
+      <thead>
+        <tr>
+          <th>#</th><th>开始</th><th>结束</th><th>策略</th><th>种子</th>
+          <th>深度</th><th>上限</th><th>新增</th><th>变更</th><th>未变</th>
+          <th>失败</th><th>去重</th><th>PDF</th><th>耗时</th>
+        </tr>
+      </thead>
+      <tbody id="runs-rows"></tbody>
+    </table>
+    <div id="runs-empty" class="empty" hidden>
+      <strong>还没有运行记录</strong>
+      <span>去「工作台」跑一次采集就会出现在这里</span>
+    </div>
+  </div>
+</section>
+{% endblock %}

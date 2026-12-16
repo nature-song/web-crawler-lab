@@ -52,3 +52,6 @@ dist/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 设置页持久化（用户本机数据，不入库）
+data/settings.json

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='data.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>数据</h1>
+    <p class="sub">已采集的页面都在这里：搜索、按站点筛选、看版本历史、按当前筛选导出。</p>
+  </div>
+  <a id="export-link" class="btn primary" href="/api/export.csv">导出 CSV</a>
+</div>
+
+<section class="card table-card">
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="搜索标题 / 摘要 / URL" autocomplete="off">
+    <select id="site-filter" aria-label="按站点筛选">
+      <option value="">全部站点</option>
+    </select>
+    <label class="check"><input id="only-new" type="checkbox"> 只看本次新增</label>
+    <label class="check"><input id="changed-only" type="checkbox"> 只看有变化</label>
+    <span class="spacer"></span>
+    <span class="hint" id="row-count">0 条</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>标题</th><th>作者</th><th>时间</th><th>站点</th><th>URL</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty">
+      <strong>还没有数据</strong>
+      <span>去「工作台」填好种子地址，点「开始采集」</span>
+    </div>
+  </div>
+</section>
+
+<aside id="detail" class="drawer" hidden>
+  <div class="drawer-head">
+    <h3>页面详情</h3>
+    <button id="detail-close" type="button" aria-label="关闭">×</button>
+  </div>
+  <div id="detail-body" class="drawer-body"></div>
+</aside>
+{% endblock %}

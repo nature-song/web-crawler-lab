@@ -1,20 +1,24 @@
-"""本地 Web 服务：浏览器界面 + 爬虫引擎。
+"""本地 Web 服务：多页面工作台 + 爬虫引擎。
 
 一个进程干两件事：
   - Flask 处理 HTTP 请求（页面、API、SSE 事件流）；
   - CrawlEngine 在自己的线程里爬，事件写进 queue，SSE 再推给浏览器。
 
-为什么用 SSE 而不是 WebSocket：日志是单向推送，SSE 更简单，浏览器自带重连。
+页面走服务端渲染的多页结构（/、/data、/dashboard、/runs、/settings），
+不使用前端框架与构建链；日志是单向推送，所以用 SSE 而不是 WebSocket。
 """
 
+import csv
+import io
 import json
+import os
 import queue
 import re
 import threading
 import webbrowser
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, render_template, request
 
 from crawler.config import CrawlConfig
 from crawler.engine import CrawlEngine
@@ -23,9 +27,22 @@ from crawler.storage import Storage
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+TEMPLATE_DIR = BASE_DIR / "templates"
 PROJECT_ROOT = BASE_DIR.parent
 DB_PATH = PROJECT_ROOT / "data" / "crawl.db"
 LOG_PATH = PROJECT_ROOT / "logs" / "crawl.log"
+SETTINGS_PATH = PROJECT_ROOT / "data" / "settings.json"
+
+# 设置页可持久化的默认采集参数（不包含种子，种子每次按任务填写）
+DEFAULT_SETTINGS = {
+    "strategy": "bfs",
+    "max_depth": 2,
+    "max_pages": 50,
+    "workers": 4,
+    "interval": 0.5,
+    "same_domain": True,
+    "respect_robots": True,
+}
 
 
 class CrawlService:
@@ -88,14 +105,96 @@ def _config_from_json(data: dict) -> CrawlConfig:
     )
 
 
-def create_app(service: CrawlService | None = None) -> Flask:
-    """应用工厂。测试时可以传入假 service，避免真的去爬网。"""
+def _load_settings(path: Path) -> dict:
+    """读取设置文件，缺失或损坏时退回默认值；只接受已知字段和正确类型。"""
+    settings = dict(DEFAULT_SETTINGS)
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return settings
+    if not isinstance(data, dict):
+        return settings
+    for key, default in DEFAULT_SETTINGS.items():
+        if key not in data:
+            continue
+        value = data[key]
+        if isinstance(default, bool):
+            if isinstance(value, bool):
+                settings[key] = value
+        elif isinstance(default, int):
+            if isinstance(value, int) and not isinstance(value, bool):
+                settings[key] = value
+        elif isinstance(default, float):
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                settings[key] = float(value)
+        elif isinstance(value, str):
+            settings[key] = value
+    return settings
+
+
+def _validate_settings(data: dict) -> tuple[dict | None, str]:
+    """校验设置项，复用 CrawlConfig.validate 的边界，保证与采集参数一致。"""
+    if not isinstance(data, dict):
+        return None, "设置格式不对"
+    merged = dict(DEFAULT_SETTINGS)
+    for key in DEFAULT_SETTINGS:
+        if key in data:
+            merged[key] = data[key]
+    try:
+        merged = {
+            "strategy": str(merged["strategy"]),
+            "max_depth": int(merged["max_depth"]),
+            "max_pages": int(merged["max_pages"]),
+            "workers": int(merged["workers"]),
+            "interval": float(merged["interval"]),
+            "same_domain": bool(merged["same_domain"]),
+            "respect_robots": bool(merged["respect_robots"]),
+        }
+    except (TypeError, ValueError):
+        return None, "设置里有无法识别的数值"
+    ok, message = CrawlConfig(seeds=["http://example.com"], **merged).validate()
+    if not ok:
+        return None, message
+    return merged, ""
+
+
+def _flag(name: str) -> bool:
+    return request.args.get(name, default="0") in ("1", "true", "yes")
+
+
+def create_app(service: CrawlService | None = None, settings_path: Path = SETTINGS_PATH) -> Flask:
+    """应用工厂。测试时可以传入假 service / 临时设置文件，避免真的去爬网。"""
     service = service or CrawlService()
-    app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
+    app = Flask(
+        __name__,
+        static_folder=str(STATIC_DIR),
+        static_url_path="/static",
+        template_folder=str(TEMPLATE_DIR),
+    )
+    settings_file = Path(settings_path)
+
+    def page(template: str, active: str, title: str):
+        return render_template(f"{template}.html", active=active, title=title)
 
     @app.get("/")
-    def index():
-        return send_from_directory(STATIC_DIR, "index.html")
+    def workbench():
+        return page("workbench", "workbench", "工作台")
+
+    @app.get("/data")
+    def data_page():
+        return page("data", "data", "数据")
+
+    @app.get("/dashboard")
+    def dashboard_page():
+        return page("dashboard", "dashboard", "监测看板")
+
+    @app.get("/runs")
+    def runs_page():
+        return page("runs", "runs", "运行记录")
+
+    @app.get("/settings")
+    def settings_page():
+        return page("settings", "settings", "设置")
 
     @app.get("/api/health")
     def health():
@@ -174,24 +273,50 @@ def create_app(service: CrawlService | None = None) -> Flask:
     @app.get("/api/results")
     def results():
         limit = request.args.get("limit", default=200, type=int)
-        site = request.args.get("site", default="")
-        keyword = request.args.get("keyword", default="")
-        only_new = request.args.get("only_new", default="0") in ("1", "true", "yes")
-        changed_only = request.args.get("changed_only", default="0") in ("1", "true", "yes")
         return jsonify(
             service.storage.query(
-                limit=limit, site=site, keyword=keyword,
-                only_new=only_new, changed_only=changed_only,
+                limit=limit,
+                site=request.args.get("site", default=""),
+                keyword=request.args.get("keyword", default=""),
+                only_new=_flag("only_new"),
+                changed_only=_flag("changed_only"),
             )
         )
 
+    @app.get("/api/dashboard")
+    def dashboard():
+        return jsonify(service.storage.dashboard())
+
+    @app.get("/api/settings")
+    def get_settings():
+        data = _load_settings(settings_file)
+        data["ai_configured"] = bool(os.environ.get("DEEPSEEK_API_KEY"))
+        return jsonify(data)
+
+    @app.post("/api/settings")
+    def save_settings():
+        merged, message = _validate_settings(request.get_json(silent=True))
+        if merged is None:
+            return jsonify({"error": message}), 400
+        try:
+            settings_file.parent.mkdir(parents=True, exist_ok=True)
+            settings_file.write_text(
+                json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except OSError as exc:
+            return jsonify({"error": f"设置保存失败：{exc}"}), 500
+        return jsonify({"ok": True, "settings": merged})
+
     @app.get("/api/export.csv")
     def export_csv():
-        import csv
-        import io
-
         buffer = io.StringIO()
-        rows = service.storage.query(limit=None)
+        rows = service.storage.query(
+            limit=None,
+            site=request.args.get("site", default=""),
+            keyword=request.args.get("keyword", default=""),
+            only_new=_flag("only_new"),
+            changed_only=_flag("changed_only"),
+        )
         if rows:
             writer = csv.DictWriter(buffer, fieldnames=list(rows[0].keys()))
             writer.writeheader()

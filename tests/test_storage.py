@@ -194,3 +194,30 @@ def test_changed_only_filter(store):
     store.save_page(make_page("http://a.com/2", content_hash="h2"))
 
     assert len(store.query(changed_only=True)) == 1
+
+
+def test_dashboard_empty_db(store):
+    data = store.dashboard()
+    assert data["total"] == 0
+    assert data["success_rate"] == 0.0
+    assert data["sites"] == []
+    assert data["daily"] == []
+    assert all(item["rate"] == 0.0 for item in data["completeness"])
+
+
+def test_dashboard_aggregates(store):
+    store.save_page(make_page("http://a.com/1", content_hash="h1"))
+    store.save_page(make_page("http://a.com/2", content_hash="h1", authors="", abstract=""))
+    store.save_page(make_page("http://a.com/1", content_hash="h2"))
+
+    data = store.dashboard()
+    assert data["total"] == 2
+    assert data["ok_count"] == 2
+    assert data["sites"] == [{"site": "a.com", "count": 2}]
+    rates = {item["field"]: item["rate"] for item in data["completeness"]}
+    assert rates["title"] == 1.0
+    assert rates["authors"] == 0.5
+    assert rates["url"] == 1.0
+    assert len(data["recent_changes"]) == 1
+    assert data["recent_changes"][0]["url"] == "http://a.com/1"
+    assert any(day["changed"] >= 1 for day in data["daily"])

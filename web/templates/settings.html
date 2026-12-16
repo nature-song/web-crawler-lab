@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='settings.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>设置</h1>
+    <p class="sub">保存后作为「工作台」的默认参数；每次任务仍可在工作台临时修改。</p>
+  </div>
+</div>
+
+<div class="settings-grid">
+  <section class="card">
+    <div class="card-head"><h2>默认采集参数</h2></div>
+    <div class="field">
+      <label for="s-strategy">默认策略</label>
+      <select id="s-strategy">
+        <option value="bfs">广度优先（bfs）</option>
+        <option value="dfs">深度优先（dfs）</option>
+        <option value="best">最佳优先（best）</option>
+      </select>
+    </div>
+    <div class="grid-4">
+      <div class="field">
+        <label for="s-max-depth">最大深度</label>
+        <input id="s-max-depth" type="number" min="0" max="10">
+      </div>
+      <div class="field">
+        <label for="s-max-pages">页数上限</label>
+        <input id="s-max-pages" type="number" min="1" max="10000">
+      </div>
+      <div class="field">
+        <label for="s-workers">并发线程</label>
+        <input id="s-workers" type="number" min="1" max="16">
+      </div>
+      <div class="field">
+        <label for="s-interval">间隔（秒）</label>
+        <input id="s-interval" type="number" min="0.05" max="10" step="0.05">
+      </div>
+    </div>
+    <div class="switches">
+      <label class="switch-row">
+        <span>默认仅本站（同域）</span>
+        <input id="s-same-domain" type="checkbox" class="switch">
+      </label>
+      <label class="switch-row">
+        <span>默认遵守 robots.txt</span>
+        <input id="s-respect-robots" type="checkbox" class="switch">
+      </label>
+    </div>
+    <div class="actions">
+      <button id="btn-save" class="btn primary">保存设置</button>
+      <span class="hint" id="save-hint"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>运行环境</h2></div>
+    <dl class="info-list">
+      <dt>数据库</dt><dd class="mono">data/crawl.db（SQLite）</dd>
+      <dt>页面总数</dt><dd id="info-total">—</dd>
+      <dt>PDF 链接</dt><dd id="info-pdf">—</dd>
+      <dt>AI 摘要</dt><dd><span id="info-ai" class="badge neutral">检查中…</span></dd>
+    </dl>
+    <p class="hint">AI 摘要功能尚未接入：设置环境变量 <code>DEEPSEEK_API_KEY</code> 后这里会显示“已配置”，接入后生效。</p>
+  </section>
+</div>
+{% endblock %}

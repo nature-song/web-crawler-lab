@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>监测看板</h1>
+    <p class="sub">站点分布、每日新增与变更、字段完整率、最近变更。</p>
+  </div>
+</div>
+
+<div class="stat-grid cols-4" id="summary-tiles">
+  <div class="card stat-tile"><span class="label">页面总数</span><strong id="d-total">—</strong></div>
+  <div class="card stat-tile"><span class="label">解析成功率</span><strong id="d-success">—</strong></div>
+  <div class="card stat-tile"><span class="label">累计变更</span><strong id="d-changed">—</strong></div>
+  <div class="card stat-tile"><span class="label">运行次数</span><strong id="d-runs">—</strong></div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="card chart-card">
+    <div class="card-head"><h2>站点分布</h2><span class="hint">页面数 Top 8</span></div>
+    <div id="chart-sites" class="chart"></div>
+  </section>
+
+  <section class="card chart-card">
+    <div class="card-head"><h2>每日新增 / 变更</h2><span class="hint">最近 14 天</span></div>
+    <div id="chart-daily" class="chart"></div>
+  </section>
+
+  <section class="card chart-card">
+    <div class="card-head"><h2>字段完整率</h2><span class="hint">非空占比</span></div>
+    <div id="chart-completeness" class="chart"></div>
+  </section>
+
+  <section class="card chart-card">
+    <div class="card-head"><h2>最近变更</h2><span class="hint">Top 10</span></div>
+    <div id="recent-changes" class="recent-list"></div>
+  </section>
+</div>
+{% endblock %}

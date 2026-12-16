@@ -48,6 +48,15 @@ class FakeStorage:
     def list_versions(self, url, limit=50):
         return [{"version": 2, "title": "第二版"}, {"version": 1, "title": "第一版"}]
 
+    def dashboard(self):
+        return {
+            "total": 1, "ok_count": 1, "success_rate": 1.0,
+            "sites": [{"site": "a.com", "count": 1}], "daily": [],
+            "completeness": [], "recent_changes": [],
+            "runs": {"count": 1, "fetched": 1, "changed": 0, "unchanged": 0,
+                     "failed": 0, "dup": 0, "pdf": 0},
+        }
+
 
 class FakeService:
     def __init__(self):
@@ -84,8 +93,8 @@ def service():
 
 
 @pytest.fixture
-def client(service):
-    app = create_app(service)
+def client(service, tmp_path):
+    app = create_app(service, settings_path=tmp_path / "settings.json")
     app.config.update(TESTING=True)
     return app.test_client()
 
@@ -94,6 +103,24 @@ def test_index_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "网络爬虫工作台" in resp.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("path, marker", [
+    ("/data", "导出 CSV"),
+    ("/dashboard", "监测看板"),
+    ("/runs", "运行记录"),
+    ("/settings", "默认采集参数"),
+])
+def test_multi_page_routes(client, path, marker):
+    resp = client.get(path)
+    assert resp.status_code == 200
+    assert marker in resp.get_data(as_text=True)
+
+
+def test_nav_marks_active_page(client):
+    html = client.get("/dashboard").get_data(as_text=True)
+    assert 'href="/dashboard" class="active"' in html
+    assert 'href="/data" class=""' in html
 
 
 def test_start_crawl_forwards_config(client, service):
@@ -182,3 +209,57 @@ def test_versions_requires_url(client):
 def test_versions_returns_history(client):
     body = client.get("/api/versions?url=http://a.com/1").get_json()
     assert body[0]["version"] == 2
+
+
+def test_export_csv_forwards_filters(client, service):
+    client.get("/api/export.csv?site=a.com&keyword=标题&only_new=1&changed_only=1")
+    query = service.storage.last_query
+    assert query["limit"] is None
+    assert query["site"] == "a.com"
+    assert query["keyword"] == "标题"
+    assert query["only_new"] is True
+    assert query["changed_only"] is True
+
+
+def test_dashboard_endpoint(client):
+    body = client.get("/api/dashboard").get_json()
+    assert body["total"] == 1
+    assert body["sites"][0]["site"] == "a.com"
+
+
+def test_settings_defaults(client):
+    body = client.get("/api/settings").get_json()
+    assert body["strategy"] == "bfs"
+    assert body["max_depth"] == 2
+    assert "ai_configured" in body
+
+
+def test_settings_save_and_reload(client):
+    resp = client.post("/api/settings", json={
+        "strategy": "best", "max_depth": 4, "max_pages": 120,
+        "workers": 6, "interval": 0.2, "same_domain": False, "respect_robots": True,
+    })
+    assert resp.status_code == 200
+    body = client.get("/api/settings").get_json()
+    assert body["strategy"] == "best"
+    assert body["max_pages"] == 120
+    assert body["interval"] == 0.2
+    assert body["same_domain"] is False
+
+
+def test_settings_rejects_invalid_value(client):
+    resp = client.post("/api/settings", json={"interval": 99})
+    assert resp.status_code == 400
+    assert "间隔" in resp.get_json()["error"]
+
+
+def test_settings_rejects_bad_type(client):
+    resp = client.post("/api/settings", json={"max_pages": "abc"})
+    assert resp.status_code == 400
+
+
+def test_settings_missing_file_falls_back(tmp_path):
+    app = create_app(FakeService(), settings_path=tmp_path / "missing.json")
+    app.config.update(TESTING=True)
+    client = app.test_client()
+    assert client.get("/api/settings").get_json()["workers"] == 4

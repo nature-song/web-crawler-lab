@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='workbench.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>工作台</h1>
+    <p class="sub">填种子地址，开始采集；右边看实时进度，下面看日志。</p>
+  </div>
+</div>
+
+<div class="workbench-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>任务配置</h2>
+      <span class="hint">robots 默认开启</span>
+    </div>
+
+    <div class="field">
+      <label for="seeds">种子 URL</label>
+      <input id="seeds" type="text" value="http://127.0.0.1:8765/" list="seed-suggestions"
+             placeholder="多个地址用空格分隔" autocomplete="off">
+      <datalist id="seed-suggestions">
+        <option value="http://127.0.0.1:8765/"></option>
+        <option value="https://www.python.org/"></option>
+        <option value="https://docs.python.org/3/"></option>
+        <option value="https://news.ycombinator.com/"></option>
+      </datalist>
+    </div>
+
+    <div class="field">
+      <span class="label">爬取策略</span>
+      <div class="segmented" role="radiogroup" aria-label="爬取策略">
+        <label><input type="radio" name="strategy" value="bfs" checked><span>广度优先</span></label>
+        <label><input type="radio" name="strategy" value="dfs"><span>深度优先</span></label>
+        <label><input type="radio" name="strategy" value="best"><span>最佳优先</span></label>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="field">
+        <label for="max_depth">最大深度</label>
+        <input id="max_depth" type="number" value="2" min="0" max="10">
+      </div>
+      <div class="field">
+        <label for="max_pages">页数上限</label>
+        <input id="max_pages" type="number" value="50" min="1" max="10000">
+      </div>
+      <div class="field">
+        <label for="workers">并发线程</label>
+        <input id="workers" type="number" value="4" min="1" max="16">
+      </div>
+      <div class="field">
+        <label for="interval">间隔（秒）</label>
+        <input id="interval" type="number" value="0.5" min="0.05" max="10" step="0.05">
+      </div>
+    </div>
+
+    <div class="presets">
+      <span class="label">速度档位</span>
+      <div class="chips">
+        <button type="button" class="chip" data-interval="1" data-workers="4">保守</button>
+        <button type="button" class="chip" data-interval="0.3" data-workers="8">标准</button>
+        <button type="button" class="chip" data-interval="0.05" data-workers="16">高速</button>
+      </div>
+    </div>
+
+    <div class="switches">
+      <label class="switch-row">
+        <span>仅本站（同域）</span>
+        <input id="same_domain" type="checkbox" class="switch" checked>
+      </label>
+      <label class="switch-row">
+        <span>遵守 robots.txt</span>
+        <input id="respect_robots" type="checkbox" class="switch" checked>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button id="btn-start" class="btn primary">开始采集</button>
+      <button id="btn-pause" class="btn" disabled>暂停</button>
+      <button id="btn-stop" class="btn" disabled>停止</button>
+      <button id="btn-clear" class="btn danger">清空结果</button>
+    </div>
+  </section>
+
+  <section class="card metrics">
+    <div class="card-head">
+      <h2>运行状态</h2>
+      <span class="hint" id="progress-hint">未开始</span>
+    </div>
+    <div class="progress"><div id="progress-bar"></div></div>
+    <div class="progress-row">
+      <span id="progress-text">0 / 0</span>
+      <span id="clock">00:00</span>
+      <span id="rate-text">—</span>
+    </div>
+    <div class="stat-grid">
+      <div class="stat accent"><span class="num" id="s-fetched">0</span><span class="label">新增</span></div>
+      <div class="stat"><span class="num" id="s-queued">0</span><span class="label">待抓</span></div>
+      <div class="stat"><span class="num" id="s-changed">0</span><span class="label">变更</span></div>
+      <div class="stat"><span class="num" id="s-unchanged">0</span><span class="label">未变</span></div>
+      <div class="stat bad"><span class="num" id="s-failed">0</span><span class="label">失败</span></div>
+      <div class="stat"><span class="num" id="s-dup">0</span><span class="label">去重</span></div>
+      <div class="stat"><span class="num" id="s-blocked">0</span><span class="label">robots</span></div>
+      <div class="stat"><span class="num" id="s-pdf">0</span><span class="label">PDF</span></div>
+    </div>
+    <div class="mini-info">
+      <span>最新一次</span>
+      <strong id="new-hint">本次新增 0 · 变更 0</strong>
+    </div>
+  </section>
+</div>
+
+<section class="card log-card">
+  <div class="card-head">
+    <h2>运行日志</h2>
+    <span class="hint">实时推送 · 最近 500 条</span>
+  </div>
+  <div id="log" class="log">
+    <div id="log-empty" class="empty">开始采集后，这里会实时滚动日志</div>
+  </div>
+</section>
+{% endblock %}

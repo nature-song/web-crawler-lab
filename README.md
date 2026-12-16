@@ -25,13 +25,17 @@
 | 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，判定新增/变更/未变 | ✅ | 18 |
 | 命令行 | `crawler/cli.py` | 不启动界面的入口 | ✅ | — |
 | 桌面界面 | `ui/app.py` + `ui/widgets.py` | Tkinter：参数、启停、进度、日志、结果表 | ✅ | — |
-| Web 界面 | `web/server.py` + `web/static/` | Flask + SSE：表单、实时日志、检索筛选、新/变标记、版本历史抽屉、速度档位 | ✅ | 16 |
+| Web 界面 | `web/server.py` + `web/templates/` + `web/static/` | Flask 多页真路由（工作台/数据/看板/运行记录/设置）+ SSE + 设置持久化 + SVG 看板 | ✅ | 28 |
 
-**当前 131 个单元测试全部通过，ruff 零告警。**
+**当前 145 个单元测试全部通过，ruff 零告警。**
 
 Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1:5000）：
 
-![Web 界面](docs/web-preview.png)
+![Web 工作台](docs/web-preview.png)
+
+监测看板：
+
+![监测看板](docs/dashboard-preview.png)
 
 桌面版（Tkinter，备用）：
 
@@ -57,9 +61,10 @@ Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1
 │  ├─ logger.py             # 日志（文件 + 界面事件）
 │  ├─ engine.py             # 调度主循环
 │  └─ cli.py                # 命令行入口
-├─ web/                     # Web 界面
-│  ├─ server.py             # Flask 路由、SSE 事件流、服务层
-│  └─ static/               # index.html / app.js / style.css
+├─ web/                     # Web 界面（多页真路由，无前端框架）
+│  ├─ server.py             # Flask 页面路由、API、SSE、服务层、设置读写
+│  ├─ templates/            # base.html + 5 个页面模板（Jinja2）
+│  └─ static/               # style.css + common.js + 每页一个 JS
 ├─ ui/                      # 桌面界面（Tkinter）
 ├─ testsite/                # 本地测试站点（断网演示、边界用例，见 testsite/README.md）
 ├─ tests/                   # 单元测试，test_*.py 会被自动收集
@@ -151,12 +156,16 @@ VSCode 里在行号左边点一下出现红点 → 按 `F5` → 程序停在那�
 
 ## 七、下一步
 
-M1（Web 界面）与 M2 核心（运行记录、新增判定、**变更检测**、检索筛选）已完成。接下来：
+M1（Web 界面）与 M2 核心（运行记录、新增判定、**变更检测**、检索筛选）已完成；
+`refactor/v2` 分支完成多页界面重构（iOS 浅色观感）与看板/运行记录/设置页。接下来：
 
-1. **M2 剩余**：表头排序、批量导出 Excel
-2. **M3 看板 + 任务历史页**：`runs` 列表、4 张统计图
+1. **M2 剩余**：表头排序、分页、批量导出 Excel
+2. **M3 收尾**：策略对比实验、成功率图
 3. **M4 主动提醒**：定时任务、变更通知（邮件/桌面）
-4. **M5 打磨**：空状态、打包 exe、~~本地演示站点~~（✅ 已完成，见 `testsite/`）
+4. **AI+**：摘要/分类/变更解读/监测简报
+5. **M5 打磨**：打包 exe、更新演示脚本与报告
+
+> 课程硬性要求见根目录教学大纲；`AGENTS.md` 其余条目为工程约定，不是大纲规定。
 
 ## 八、合规说明
 

@@ -364,6 +364,80 @@ class Storage:
             params.append(limit)
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
+    def dashboard(self) -> dict:
+        """看板页一次取齐：站点分布、每日新增/变更、字段完整率、成功率、最近变更。"""
+        total = int(self.count())
+        sites = [
+            {"site": row["site"], "count": int(row["count"])}
+            for row in self.conn.execute(
+                "SELECT site, COUNT(*) AS count FROM pages WHERE site != ''"
+                " GROUP BY site ORDER BY count DESC, site LIMIT 8"
+            )
+        ]
+        additions = {
+            row["day"]: int(row["count"])
+            for row in self.conn.execute(
+                "SELECT substr(first_seen, 1, 10) AS day, COUNT(*) AS count FROM pages"
+                " WHERE first_seen != '' GROUP BY day"
+            )
+        }
+        changes = {
+            row["day"]: int(row["count"])
+            for row in self.conn.execute(
+                "SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count FROM page_versions"
+                " WHERE version > 1 GROUP BY day"
+            )
+        }
+        days = sorted(set(additions) | set(changes))[-14:]
+        daily = [
+            {"day": day, "new": additions.get(day, 0), "changed": changes.get(day, 0)}
+            for day in days
+        ]
+
+        completeness = []
+        for field in ("title", "authors", "abstract", "keywords", "publish_date", "url"):
+            filled = int(self.conn.execute(
+                f"SELECT COUNT(*) FROM pages WHERE TRIM({field}) != ''"
+            ).fetchone()[0])
+            completeness.append({
+                "field": field,
+                "filled": filled,
+                "total": total,
+                "rate": round(filled / total, 4) if total else 0.0,
+            })
+
+        ok_count = int(self.conn.execute("SELECT COUNT(*) FROM pages WHERE ok = 1").fetchone()[0])
+        run_totals = self.conn.execute(
+            "SELECT COALESCE(SUM(fetched), 0), COALESCE(SUM(changed), 0),"
+            " COALESCE(SUM(unchanged), 0), COALESCE(SUM(failed), 0),"
+            " COALESCE(SUM(dup), 0), COALESCE(SUM(pdf), 0), COUNT(*) FROM runs"
+        ).fetchone()
+        recent = [
+            dict(row)
+            for row in self.conn.execute(
+                "SELECT url, title, site, version, change_count, last_seen FROM pages"
+                " WHERE change_count > 0 ORDER BY last_seen DESC LIMIT 10"
+            )
+        ]
+        return {
+            "total": total,
+            "ok_count": ok_count,
+            "success_rate": round(ok_count / total, 4) if total else 0.0,
+            "sites": sites,
+            "daily": daily,
+            "completeness": completeness,
+            "runs": {
+                "count": int(run_totals[6]),
+                "fetched": int(run_totals[0]),
+                "changed": int(run_totals[1]),
+                "unchanged": int(run_totals[2]),
+                "failed": int(run_totals[3]),
+                "dup": int(run_totals[4]),
+                "pdf": int(run_totals[5]),
+            },
+            "recent_changes": recent,
+        }
+
     def export_csv(self, path: str | Path, **filters) -> int:
         """导出成 CSV。用 utf-8-sig 编码，Excel 双击打开中文不乱码。"""
         rows = self.query(limit=None, **filters)

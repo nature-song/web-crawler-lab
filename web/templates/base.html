@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · 网络爬虫工作台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='common.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+            <path d="M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>网络爬虫工作台</strong>
+          <small>站点更新监测助手</small>
+        </span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="/" class="{{ 'active' if active == 'workbench' else '' }}">工作台</a>
+        <a href="/data" class="{{ 'active' if active == 'data' else '' }}">数据</a>
+        <a href="/dashboard" class="{{ 'active' if active == 'dashboard' else '' }}">看板</a>
+        <a href="/runs" class="{{ 'active' if active == 'runs' else '' }}">运行记录</a>
+        <a href="/settings" class="{{ 'active' if active == 'settings' else '' }}">设置</a>
+      </nav>
+      <span class="status-pill idle" id="state-pill" title="服务状态">
+        <span class="dot"></span><span id="state-text">空闲</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
