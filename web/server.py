@@ -265,6 +265,9 @@ def create_app(
         static_url_path="/static",
         template_folder=str(TEMPLATE_DIR),
     )
+    # 改模板/静态文件后刷新即可生效；改 Python 代码仍需重启（或 --debug 自动重载）
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
     settings_file = Path(settings_path)
 
     def page(template: str, active: str, title: str):
@@ -534,7 +537,8 @@ def main(
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
 
     try:
-        app.run(host=host, port=port, debug=debug, threaded=True, use_reloader=False)
+        # --debug 时开启自动重载：改 Python 代码保存后自动重启，不用手动关掉重开
+        app.run(host=host, port=port, debug=debug, threaded=True, use_reloader=debug)
     except OSError as exc:
         print(f"\n启动失败：{exc}")
         print(f"多半是端口 {port} 被占用，换一个试试： python run_web.py --port 5001")

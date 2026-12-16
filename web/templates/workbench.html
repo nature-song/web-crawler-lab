@@ -12,13 +12,12 @@
   <section class="card">
     <div class="card-head">
       <h2>任务配置</h2>
-      <span class="hint">种子可省略 https://；百度等站点 robots 禁止抓取时日志会显示“robots 拒绝”</span>
     </div>
 
     <div class="field">
       <label for="seeds">种子 URL</label>
-      <input id="seeds" type="text" value="http://127.0.0.1:8765/" list="seed-suggestions"
-             placeholder="多个地址用空格分隔" autocomplete="off">
+      <input id="seeds" type="text" list="seed-suggestions"
+             placeholder="输入要监测的网址，多个用空格分隔" autocomplete="off">
       <datalist id="seed-suggestions">
         <option value="http://127.0.0.1:8765/"></option>
         <option value="https://www.python.org/"></option>
