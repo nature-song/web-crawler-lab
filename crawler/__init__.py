@@ -9,8 +9,10 @@
     fetcher.py    HTTP 抓取（不抛异常，返回 FetchResult）
     robots.py     robots.txt 解析与缓存
     ratelimit.py  按域名限速
-    parser.py     六字段抽取（待写）
-    storage.py    SQLite 读写（待写）
-    logger.py     日志配置（待写）
-    engine.py     调度主循环（待写）
+    parser.py     六字段抽取 + 正文指纹 + 链接提取
+    storage.py    SQLite 读写、版本历史、CSV 导出
+    logger.py     文件 + 事件队列双通道日志
+    scoring.py    best 策略打分
+    engine.py     调度主循环
+    cli.py        命令行入口
 """
