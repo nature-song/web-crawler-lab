@@ -199,6 +199,14 @@ input:focus, select:focus {
 }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .grid-4 .field { margin-bottom: 12px; }
+.grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+
+.page-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.ai-card { grid-column: 1 / -1; }
+
+.log-tools { display: flex; align-items: center; gap: 8px; }
+.log-tools select { width: 130px; height: 34px; font-size: 13px; }
+.log-tools input[type="search"] { width: 200px; height: 34px; font-size: 13px; }
 
 .segmented {
   display: flex;

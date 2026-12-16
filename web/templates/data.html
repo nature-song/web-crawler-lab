@@ -6,7 +6,11 @@
     <h1>数据</h1>
     <p class="sub">已采集的页面都在这里：搜索、按站点筛选、看版本历史、按当前筛选导出。</p>
   </div>
-  <a id="export-link" class="btn primary" href="/api/export.csv">导出 CSV</a>
+  <div class="page-actions">
+    <span class="hint" id="ai-status"></span>
+    <button id="btn-ai" class="btn" type="button">AI 总结新增/变更</button>
+    <a id="export-link" class="btn primary" href="/api/export.csv">导出 CSV</a>
+  </div>
 </div>
 
 <section class="card table-card">

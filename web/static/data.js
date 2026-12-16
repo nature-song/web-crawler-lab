@@ -32,6 +32,12 @@
     cells.forEach((value, index) => {
       const td = document.createElement("td");
       if (index === 0) {
+        if (row.category) {
+          const tag = document.createElement("span");
+          tag.className = "badge neutral";
+          tag.textContent = row.category;
+          td.appendChild(tag);
+        }
         const version = Number(row.version || 1);
         const isChanged = row.change === "changed" || version > 1;
         const isNew = row.change ? row.change === "new"
@@ -122,6 +128,9 @@
         <dt>版本</dt><dd>第 ${esc(row.version || 1)} 版（变更 ${esc(row.change_count || 0)} 次）</dd>
         <dt>首次 / 最近</dt><dd>${esc(row.first_seen || "—")} / ${esc(row.last_seen || "—")}</dd>
         <dt>摘要</dt><dd>${esc(row.abstract || "—")}</dd>
+        <dt>AI 总结</dt><dd>${esc(row.summary || "（还没有 AI 总结，点击右上角「AI 总结新增/变更」）")}</dd>
+        <dt>AI 分类</dt><dd>${esc(row.category || "—")}</dd>
+        <dt>正文摘录</dt><dd>${esc(row.excerpt || "—")}</dd>
       </dl>
       <h5>版本历史</h5>
       <div id="version-list"><p class="hint">加载中…</p></div>`;
@@ -160,6 +169,38 @@
     const hit = rows.find((row) => row.url === target);
     if (hit) showDetail(hit);
   }
+
+  $("btn-ai").addEventListener("click", async () => {
+    const btn = $("btn-ai");
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "AI 总结中…";
+    $("ai-status").textContent = "正在调用 AI 接口，一次最多 5 页…";
+    try {
+      const data = await window.WB.postJson("/api/ai/summarize", { limit: 5 });
+      if (data.processed === 0 && data.failed === 0) {
+        $("ai-status").textContent = "所有页面都已总结";
+        window.WB.toast("没有待总结的新增/变更页面");
+      } else if (data.failed > 0) {
+        $("ai-status").textContent = `成功 ${data.processed}，失败 ${data.failed}，剩余 ${data.remaining}`;
+        window.WB.toast(`总结成功 ${data.processed} 条，失败 ${data.failed} 条：${data.errors[0] || ""}`, "error");
+      } else {
+        $("ai-status").textContent = `成功 ${data.processed}，剩余 ${data.remaining}`;
+        window.WB.toast(`已总结 ${data.processed} 条，剩余 ${data.remaining} 条`);
+      }
+      await loadResults();
+    } catch (err) {
+      $("ai-status").textContent = "";
+      window.WB.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+
+  fetch("/api/settings").then((r) => r.json()).then((s) => {
+    if (!s.ai_configured) $("ai-status").textContent = "AI 未配置：请先到「设置」页填写接口";
+  }).catch(() => {});
 
   loadMeta().then(() => {
     loadSites();

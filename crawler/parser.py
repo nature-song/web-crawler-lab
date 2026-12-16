@@ -197,6 +197,7 @@ class Parser:
                 publish_date=_publish_date(soup, index),
                 site=site,
                 content_hash=_content_hash(soup),
+                excerpt=_first_text(soup, 600),
             )
             return page, self._links(soup, url)
         except Exception as exc:                 # 畸形 HTML 不该让整轮任务停下

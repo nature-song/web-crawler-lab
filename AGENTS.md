@@ -9,7 +9,7 @@
 
 **当前进度**：M1（能采能看）+ M2（运行记录、新增判定、变更检测、版本历史、检索筛选）已完成；
 `refactor/v2` 分支已把 Web 界面重做为 iOS 浅色观感的**多页真路由**（工作台 `/`、数据 `/data`、看板 `/dashboard`、运行记录 `/runs`、设置 `/settings`）。
-147 个测试全绿，ruff 零告警，最新提交以 `git log -1` 为准。本地测试站点 `testsite/` 已就位。
+167 个测试全绿，ruff 零告警，最新提交以 `git log -1` 为准。本地测试站点 `testsite/` 已就位。
 **课程硬性要求以根目录教学大纲 `.doc` 为准**；本文件其余“约束/不要做”是工程约定，不是大纲规定。
 
 ## 1. 现在能做什么（用户视角）
@@ -20,7 +20,8 @@
 - 六字段抽取（标题/作者/摘要/关键词/时间/URL）+ 正文指纹
 - 每次运行写 `runs`；页面分 **new / changed / unchanged** 三种结果
 - 五个页面：`/` 工作台（采集/实时日志/进度）、`/data` 数据（检索筛选/抽屉版本历史/按筛选导出）、`/dashboard` 看板（SVG 图表）、`/runs` 运行记录、`/settings` 默认参数持久化
-- 新/变徽标；底部 AI Key 状态检测（AI 功能本身尚未接入）
+- 新/变徽标；AI 接口配置（设置页：协议 OpenAI 兼容 / Anthropic Messages + Base URL + Key + 模型，Key 不回显；兼容环境变量 `DEEPSEEK_API_KEY`）+ 数据页「AI 总结新增/变更」按内容指纹缓存摘要与分类
+- 运行日志支持按级别/关键词筛选（关键事件/全部/仅警告错误）
 - 导出 CSV（UTF-8-BOM，支持按当前筛选带参数）；命令行入口可脱离浏览器跑
 
 ## 2. 环境与命令
@@ -49,7 +50,8 @@
 | `crawler/ratelimit.py` | 按域限速 | 锁内预约时间片、锁外 sleep |
 | `crawler/parser.py` | 六字段 + 正文指纹 + 链接 | 去 script/style 后取前 2 万字 SHA-1 |
 | `crawler/scoring.py` | best 策略打分 | 文章类 +1.5，每层 −0.5 |
-| `crawler/storage.py` | SQLite：pages/runs/page_versions/log | **单写者**、批量提交、迁移先加列 |
+| `crawler/ai.py` | AI 客户端（OpenAI 兼容 / Anthropic Messages） | 摘要+分类提示词，异常统一转 `AiError` |
+| `crawler/storage.py` | SQLite：pages/runs/page_versions/log + AI 摘要 | **单写者**、批量提交、迁移先加列 |
 | `crawler/engine.py` | 调度主循环 | 调度线程写库/入队，worker 只做 IO+解析 |
 | `crawler/cli.py` | 命令行入口 | 演示兜底 |
 | `testsite/` | 本地测试站点（静态 HTML） | 断网演示、robots/PDF/深链/兜底边界用例 |
@@ -93,7 +95,7 @@
 
 - 表头排序、分页、Excel 导出（需要 `openpyxl`，先问用户）
 - 定时任务、变更主动通知（M4）
-- AI 摘要/分类/变更解读（未开工，无 `crawler/ai.py`）
+- AI：摘要+分类已可用（数据页按钮，同步最多 20 条/次、单页失败不影响其他页）；尚未做变更前后 diff 的 AI 解读、每日监测简报、失败降级为抽取式摘要，也没有 AI 配置的远程验证缓存
 - 设置页只持久化默认采集参数，尚不支持 UI 修改 UA/数据库位置
 - 看板已有站点分布/每日新增变更/完整率/最近变更；缺成功率图、策略对比实验模式
 - SSE 单队列：多个浏览器标签会互相抢事件，队列无上限
@@ -105,15 +107,11 @@
 
 用户倾向"AI+"，但尚未确认最终顺序。建议 **A → B → C**：
 
-### A. AI 摘要 + 分类（P0，1~2 天）
+### A. AI 摘要 + 分类（已落地 MVP，可继续增强）
 
-- 新增 `crawler/ai.py`，**调 API，不自训模型**（课程 5 周、单人、无 GPU）
-- 兼容 OpenAI 协议；Key 走环境变量 `DEEPSEEK_API_KEY`，绝不写进代码
-- 只处理 `new` / `changed` 的页面；按 `content_hash` 缓存，同内容不重复调用
-- 异步：AI 调用不能拖慢爬取，失败不影响采集
-- **断网降级**：没 Key 或请求失败 → 抽取式摘要（正文前两句），演示不能崩
-- 写回 `pages.summary`（加列 + 迁移）、`pages.category`
-- 验收：列表出现摘要与分类标签；断网仍可用；测试覆盖"无 Key 降级"
+- `crawler/ai.py` 已实现：支持 OpenAI 兼容（DeepSeek / OpenRouter / one-api / new-api 等）与 Anthropic Messages 两种协议；Base URL 自动拼接端点；Key 保存在本机 `data/settings.json`（gitignored，API 不回显明文），也兼容环境变量 `DEEPSEEK_API_KEY`。
+- 数据页「AI 总结新增/变更」调用 `/api/ai/summarize`（一次最多 20 条，按 `content_hash` 缓存，摘要过期自动重算）；设置页有「测试连接」。
+- 后续可做：变更前后 diff 的 AI 解读、每日监测简报、无 Key/失败时抽取式降级。
 
 ### B. 看板（P1，1~2 天）
 

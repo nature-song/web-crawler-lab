@@ -205,6 +205,44 @@ def test_dashboard_empty_db(store):
     assert all(item["rate"] == 0.0 for item in data["completeness"])
 
 
+def test_ai_summary_pending_and_cache(store):
+    store.save_page(make_page("http://a.com/1", content_hash="h1"))
+    pending = store.ai_pending(5)
+    assert len(pending) == 1
+    assert store.ai_pending_count() == 1
+
+    assert store.save_ai_summary("http://a.com/1", "h1", "摘要A", "通知公告") is True
+    assert store.ai_pending_count() == 0
+
+    # 内容变了 -> 摘要过期，重新进入待总结
+    store.save_page(make_page("http://a.com/1", content_hash="h2"))
+    assert store.ai_pending_count() == 1
+    # 用旧 hash 写回应被拒绝，避免把旧摘要配到新内容上
+    assert store.save_ai_summary("http://a.com/1", "h1", "旧摘要", "其他") is False
+
+
+def test_old_db_gets_ai_and_excerpt_columns(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE pages (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE,"
+        " url_hash TEXT NOT NULL, title TEXT DEFAULT '', site TEXT DEFAULT '',"
+        " publish_date TEXT DEFAULT '', ok INTEGER DEFAULT 1)"
+    )
+    conn.commit()
+    conn.close()
+
+    storage = Storage(path)
+    try:
+        columns = {row[1] for row in storage.conn.execute("PRAGMA table_info(pages)")}
+        for name in ("excerpt", "summary", "category", "ai_hash"):
+            assert name in columns
+    finally:
+        storage.close()
+
+
 def test_dashboard_aggregates(store):
     store.save_page(make_page("http://a.com/1", content_hash="h1"))
     store.save_page(make_page("http://a.com/2", content_hash="h1", authors="", abstract=""))

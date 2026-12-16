@@ -114,7 +114,14 @@
 <section class="card log-card">
   <div class="card-head">
     <h2>运行日志</h2>
-    <span class="hint">实时推送 · 最近 500 条</span>
+    <div class="log-tools">
+      <select id="log-level" aria-label="日志筛选">
+        <option value="key">关键事件</option>
+        <option value="all">全部日志</option>
+        <option value="warn">仅警告/错误</option>
+      </select>
+      <input id="log-search" type="search" placeholder="按关键词筛选日志" autocomplete="off">
+    </div>
   </div>
   <div id="log" class="log">
     <div id="log-empty" class="empty">开始采集后，这里会实时滚动日志</div>

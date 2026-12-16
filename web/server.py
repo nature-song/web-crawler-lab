@@ -20,6 +20,9 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, render_template, request
 
+from crawler.ai import PROTOCOLS, AiError
+from crawler.ai import chat as ai_chat
+from crawler.ai import summarize_page
 from crawler.config import CrawlConfig
 from crawler.engine import CrawlEngine
 from crawler.logger import setup_logger
@@ -44,6 +47,16 @@ DEFAULT_SETTINGS = {
     "same_domain": True,
     "respect_robots": True,
 }
+
+# AI 接口配置：协议、Base URL、模型、Key。Key 只落在本机 settings.json，不返回给前端
+AI_DEFAULTS = {
+    "ai_protocol": "openai",
+    "ai_base_url": "",
+    "ai_model": "",
+    "ai_api_key": "",
+}
+
+ALL_DEFAULTS = {**DEFAULT_SETTINGS, **AI_DEFAULTS}
 
 
 class CrawlService:
@@ -118,15 +131,15 @@ def _config_from_json(data: dict) -> CrawlConfig:
 
 
 def _load_settings(path: Path) -> dict:
-    """读取设置文件，缺失或损坏时退回默认值；只接受已知字段和正确类型。"""
-    settings = dict(DEFAULT_SETTINGS)
+    """读取设置文件（含 AI 配置），缺失或损坏时退回默认值；只接受已知字段和正确类型。"""
+    settings = dict(ALL_DEFAULTS)
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return settings
     if not isinstance(data, dict):
         return settings
-    for key, default in DEFAULT_SETTINGS.items():
+    for key, default in ALL_DEFAULTS.items():
         if key not in data:
             continue
         value = data[key]
@@ -144,16 +157,51 @@ def _load_settings(path: Path) -> dict:
     return settings
 
 
-def _validate_settings(data: dict) -> tuple[dict | None, str]:
-    """校验设置项，复用 CrawlConfig.validate 的边界，保证与采集参数一致。"""
+def _effective_ai(settings: dict) -> dict | None:
+    """得到可用的 AI 配置：优先用户在设置页保存的，其次环境变量 DEEPSEEK_API_KEY。"""
+    if (settings.get("ai_api_key") or "").strip():
+        return {
+            "protocol": settings.get("ai_protocol") or "openai",
+            "base_url": (settings.get("ai_base_url") or "").strip(),
+            "model": (settings.get("ai_model") or "").strip(),
+            "api_key": settings["ai_api_key"].strip(),
+        }
+    env_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    if env_key:
+        return {
+            "protocol": "openai",
+            "base_url": os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
+            "model": os.environ.get("DEEPSEEK_MODEL", "deepseek-chat"),
+            "api_key": env_key,
+        }
+    return None
+
+
+def _public_settings(settings: dict) -> dict:
+    """给前端看的设置：爬取参数 + AI 非敏感字段，绝不返回明文 Key。"""
+    data = {key: settings[key] for key in DEFAULT_SETTINGS}
+    for key in ("ai_protocol", "ai_base_url", "ai_model"):
+        data[key] = settings.get(key, ALL_DEFAULTS[key])
+    data["ai_key_saved"] = bool((settings.get("ai_api_key") or "").strip())
+    data["ai_env_key"] = bool((os.environ.get("DEEPSEEK_API_KEY") or "").strip())
+    data["ai_configured"] = _effective_ai(settings) is not None
+    return data
+
+
+def _validate_settings(data: dict, current: dict) -> tuple[dict | None, str]:
+    """校验设置项：爬取参数复用 CrawlConfig.validate，AI 字段单独校验。"""
     if not isinstance(data, dict):
         return None, "设置格式不对"
-    merged = dict(DEFAULT_SETTINGS)
+    merged = dict(ALL_DEFAULTS)
+    merged.update(current)
     for key in DEFAULT_SETTINGS:
         if key in data:
             merged[key] = data[key]
+    for key in ("ai_protocol", "ai_base_url", "ai_model"):
+        if key in data:
+            merged[key] = data[key]
     try:
-        merged = {
+        crawl = {
             "strategy": str(merged["strategy"]),
             "max_depth": int(merged["max_depth"]),
             "max_pages": int(merged["max_pages"]),
@@ -164,9 +212,38 @@ def _validate_settings(data: dict) -> tuple[dict | None, str]:
         }
     except (TypeError, ValueError):
         return None, "设置里有无法识别的数值"
-    ok, message = CrawlConfig(seeds=["http://example.com"], **merged).validate()
+    ok, message = CrawlConfig(seeds=["http://example.com"], **crawl).validate()
     if not ok:
         return None, message
+    merged.update(crawl)
+
+    protocol = str(merged.get("ai_protocol") or "openai").lower()
+    if protocol not in PROTOCOLS:
+        return None, f"不支持的 AI 协议：{protocol}"
+    base_url = str(merged.get("ai_base_url") or "").strip().rstrip("/")
+    if base_url and not base_url.startswith(("http://", "https://")):
+        return None, "AI Base URL 需要以 http:// 或 https:// 开头"
+    if len(base_url) > 500:
+        return None, "AI Base URL 过长"
+    model = str(merged.get("ai_model") or "").strip()
+    if len(model) > 120:
+        return None, "模型名称过长"
+
+    if data.get("clear_ai_key"):
+        api_key = ""
+    elif isinstance(data.get("ai_api_key"), str) and data["ai_api_key"].strip():
+        api_key = data["ai_api_key"].strip()
+    else:
+        api_key = str(current.get("ai_api_key") or "")
+    if api_key and not model:
+        return None, "配置 AI 接口时请填写模型名称"
+
+    merged.update({
+        "ai_protocol": protocol,
+        "ai_base_url": base_url,
+        "ai_model": model,
+        "ai_api_key": api_key,
+    })
     return merged, ""
 
 
@@ -174,9 +251,14 @@ def _flag(name: str) -> bool:
     return request.args.get(name, default="0") in ("1", "true", "yes")
 
 
-def create_app(service: CrawlService | None = None, settings_path: Path = SETTINGS_PATH) -> Flask:
-    """应用工厂。测试时可以传入假 service / 临时设置文件，避免真的去爬网。"""
+def create_app(
+    service: CrawlService | None = None,
+    settings_path: Path = SETTINGS_PATH,
+    ai_chat_fn=None,
+) -> Flask:
+    """应用工厂。测试时可以传入假 service / 临时设置文件 / 假 AI 调用。"""
     service = service or CrawlService()
+    send_chat = ai_chat_fn or ai_chat
     app = Flask(
         __name__,
         static_folder=str(STATIC_DIR),
@@ -301,13 +383,13 @@ def create_app(service: CrawlService | None = None, settings_path: Path = SETTIN
 
     @app.get("/api/settings")
     def get_settings():
-        data = _load_settings(settings_file)
-        data["ai_configured"] = bool(os.environ.get("DEEPSEEK_API_KEY"))
-        return jsonify(data)
+        return jsonify(_public_settings(_load_settings(settings_file)))
 
     @app.post("/api/settings")
     def save_settings():
-        merged, message = _validate_settings(request.get_json(silent=True))
+        data = request.get_json(silent=True)
+        current = _load_settings(settings_file)
+        merged, message = _validate_settings(data, current)
         if merged is None:
             return jsonify({"error": message}), 400
         try:
@@ -317,7 +399,74 @@ def create_app(service: CrawlService | None = None, settings_path: Path = SETTIN
             )
         except OSError as exc:
             return jsonify({"error": f"设置保存失败：{exc}"}), 500
-        return jsonify({"ok": True, "settings": merged})
+        return jsonify({"ok": True, "settings": _public_settings(merged)})
+
+    @app.post("/api/ai/test")
+    def ai_test():
+        """用当前表单（或已保存）的配置发一条最小请求，验证协议/地址/Key/模型是否可用。"""
+        data = request.get_json(silent=True) or {}
+        saved = _load_settings(settings_file)
+        config = _effective_ai(saved) or {
+            "protocol": saved["ai_protocol"], "base_url": saved["ai_base_url"],
+            "model": saved["ai_model"], "api_key": saved["ai_api_key"],
+        }
+        if isinstance(data.get("ai_protocol"), str) and data["ai_protocol"]:
+            config = dict(config)
+            config["protocol"] = data["ai_protocol"].lower()
+        if isinstance(data.get("ai_base_url"), str):
+            config = dict(config)
+            config["base_url"] = data["ai_base_url"].strip()
+        if isinstance(data.get("ai_model"), str):
+            config = dict(config)
+            config["model"] = data["ai_model"].strip()
+        if isinstance(data.get("ai_api_key"), str) and data["ai_api_key"].strip():
+            config = dict(config)
+            config["api_key"] = data["ai_api_key"].strip()
+        if not (config.get("api_key") or "").strip():
+            return jsonify({"error": "还没有填写 API Key"}), 400
+        try:
+            reply = send_chat(
+                config, "你是一个接口连通性测试助手。", "请只回复：连接成功", timeout=20
+            )
+        except AiError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True, "reply": reply[:100], "model": config.get("model", "")})
+
+    @app.post("/api/ai/summarize")
+    def ai_summarize():
+        """给待总结的新增/变更页面批量生成摘要与分类，一次最多 20 条。"""
+        settings = _load_settings(settings_file)
+        config = _effective_ai(settings)
+        if config is None:
+            return jsonify(
+                {"error": "还没有配置 AI 接口，请到「设置」页填写协议、Base URL、Key 和模型"}
+            ), 400
+        data = request.get_json(silent=True) or {}
+        try:
+            limit = min(max(int(data.get("limit", 5)), 1), 20)
+        except (TypeError, ValueError):
+            return jsonify({"error": "limit 需要是 1~20 的整数"}), 400
+
+        pending = service.storage.ai_pending(limit)
+        processed = 0
+        errors: list[str] = []
+        for page in pending:
+            try:
+                summary, category = summarize_page(config, page, chat_fn=send_chat)
+            except Exception as exc:                # 单页失败不影响其他页
+                errors.append(f"{page.get('url', '')}: {exc}")
+                continue
+            if service.storage.save_ai_summary(
+                page["url"], page["content_hash"], summary, category
+            ):
+                processed += 1
+        return jsonify({
+            "ok": True,
+            "processed": processed,
+            "failed": len(errors),
+            "remaining": service.storage.ai_pending_count(),
+            "errors": errors[:3],
+        })
 
     @app.get("/api/export.csv")
     def export_csv():

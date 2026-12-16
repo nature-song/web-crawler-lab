@@ -19,15 +19,16 @@
 | robots | `crawler/robots.py` | 抓取、解析、缓存（含 `*` `$` 通配符，保留端口） | ✅ | 10 |
 | 限速 | `crawler/ratelimit.py` | 按域名控制请求间隔 | ✅ | 3 |
 | 信息抽取 | `crawler/parser.py` | 六字段抽取 + 正文指纹 + 抽新链接 | ✅ | 20 |
-| 存储 | `crawler/storage.py` | SQLite、`runs`、`page_versions` 版本历史、查询、导出 | ✅ | 17 |
+| 存储 | `crawler/storage.py` | SQLite、`runs`、`page_versions` 版本历史、AI 摘要读写、查询、导出 | ✅ | 21 |
 | 日志 | `crawler/logger.py` | 文件 + 界面事件双通道 | ✅ | 2 |
 | 优先级打分 | `crawler/scoring.py` | 最佳优先的启发式打分（文章类加分、深度扣分） | ✅ | 3 |
+| AI 客户端 | `crawler/ai.py` | OpenAI 兼容 / Anthropic Messages 两种协议调用、摘要与分类解析 | ✅ | 11 |
 | 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，判定新增/变更/未变 | ✅ | 18 |
 | 命令行 | `crawler/cli.py` | 不启动界面的入口 | ✅ | — |
 | 桌面界面 | `ui/app.py` + `ui/widgets.py` | Tkinter：参数、启停、进度、日志、结果表 | ✅ | — |
-| Web 界面 | `web/server.py` + `web/templates/` + `web/static/` | Flask 多页真路由（工作台/数据/看板/运行记录/设置）+ SSE + 设置持久化 + SVG 看板 | ✅ | 30 |
+| Web 界面 | `web/server.py` + `web/templates/` + `web/static/` | Flask 多页真路由（工作台/数据/看板/运行记录/设置）+ SSE + 设置持久化 + AI 接口配置/摘要 + SVG 看板 | ✅ | 37 |
 
-**当前 147 个单元测试全部通过，ruff 零告警。**
+**当前 167 个单元测试全部通过，ruff 零告警。**
 
 Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1:5000）：
 

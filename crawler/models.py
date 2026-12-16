@@ -43,6 +43,10 @@ class Page:
     last_seen: str = ""            # 最近一次抓到的时间
     version: int = 1               # 内容版本号，变一次加一
     change_count: int = 0          # 累计变更次数
+    excerpt: str = ""              # 正文前几百字摘录，给 AI 摘要和详情页用
+    summary: str = ""              # AI（或降级）生成的摘要
+    category: str = ""             # AI 分类标签
+    ai_hash: str = ""              # 摘要对应的 content_hash，用来判断要不要重算
 
 
 @dataclass(slots=True)

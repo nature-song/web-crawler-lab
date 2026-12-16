@@ -69,7 +69,8 @@
       toast(err.message, "error");
       return;
     }
-    $("log").innerHTML = "";
+    logEntries = [];
+    renderLogs();
     startedAt = Date.now();
     applyState("running");
     timer = setInterval(tick, 500);
@@ -77,25 +78,60 @@
     setTimeout(loadSummary, 600);
   }
 
-  function appendLog(level, message, time) {
+  let logEntries = [];
+
+  function logVisible(entry) {
+    const mode = $("log-level").value;
+    if (mode === "warn" && !["WARN", "ERROR"].includes(entry.level)) return false;
+    if (mode === "key" && entry.msg.startsWith("抓取成功")) return false;
+    const keyword = $("log-search").value.trim().toLowerCase();
+    if (keyword && !entry.msg.toLowerCase().includes(keyword)) return false;
+    return true;
+  }
+
+  function renderLogs() {
     const box = $("log");
-    const empty = $("log-empty");
-    if (empty) empty.remove();
-    const line = document.createElement("div");
-    line.className = "line " + (level === "WARN" ? "warn" : level === "ERROR" ? "error" : "");
-    const stamp = document.createElement("span");
-    stamp.className = "t";
-    stamp.textContent = time || "";
-    const badge = document.createElement("span");
-    badge.className = "lv " + String(level || "").toLowerCase();
-    badge.textContent = level;
-    const text = document.createElement("span");
-    text.className = "m";
-    text.textContent = message;
-    line.append(stamp, badge, text);
-    box.appendChild(line);
-    while (box.childElementCount > 500) box.removeChild(box.firstChild);
+    box.innerHTML = "";
+    if (!logEntries.length) {
+      const empty = document.createElement("div");
+      empty.id = "log-empty";
+      empty.className = "empty";
+      empty.textContent = "开始采集后，这里会实时滚动日志";
+      box.appendChild(empty);
+      return;
+    }
+    const visible = logEntries.filter(logVisible);
+    if (!visible.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "当前筛选条件下没有日志";
+      box.appendChild(empty);
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    visible.forEach((entry) => {
+      const line = document.createElement("div");
+      line.className = "line " + (entry.level === "WARN" ? "warn" : entry.level === "ERROR" ? "error" : "");
+      const stamp = document.createElement("span");
+      stamp.className = "t";
+      stamp.textContent = entry.time || "";
+      const badge = document.createElement("span");
+      badge.className = "lv " + String(entry.level || "").toLowerCase();
+      badge.textContent = entry.level;
+      const text = document.createElement("span");
+      text.className = "m";
+      text.textContent = entry.msg;
+      line.append(stamp, badge, text);
+      fragment.appendChild(line);
+    });
+    box.appendChild(fragment);
     box.scrollTop = box.scrollHeight;
+  }
+
+  function appendLog(level, message, time) {
+    logEntries.push({ level: String(level || "INFO"), msg: String(message || ""), time: time || "" });
+    while (logEntries.length > 500) logEntries.shift();
+    renderLogs();
   }
 
   function updateStats(stats) {
@@ -201,6 +237,9 @@
       $("workers").value = chip.dataset.workers;
     });
   });
+
+  $("log-level").addEventListener("change", renderLogs);
+  $("log-search").addEventListener("input", renderLogs);
 
   loadSettings().then(loadSummary);
   applyState("idle");

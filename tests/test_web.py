@@ -57,6 +57,19 @@ class FakeStorage:
                      "failed": 0, "dup": 0, "pdf": 0},
         }
 
+    def ai_pending(self, limit=5):
+        return [
+            {"url": "http://a.com/1", "title": "测试标题", "content_hash": "h1",
+             "excerpt": "正文摘录", "version": 1, "change_count": 0}
+        ][:limit]
+
+    def ai_pending_count(self):
+        return 1
+
+    def save_ai_summary(self, url, content_hash, summary, category):
+        self.saved_ai = (url, content_hash, summary, category)
+        return True
+
 
 class FakeService:
     def __init__(self):
@@ -97,6 +110,23 @@ def client(service, tmp_path):
     app = create_app(service, settings_path=tmp_path / "settings.json")
     app.config.update(TESTING=True)
     return app.test_client()
+
+
+@pytest.fixture
+def ai_client(service, tmp_path):
+    calls = []
+
+    def fake_chat(config, system, user, timeout=30.0):
+        calls.append({"config": config, "system": system, "user": user})
+        if "连接成功" in user:
+            return "连接成功"
+        return '{"summary": "这是测试摘要", "category": "通知公告"}'
+
+    app = create_app(service, settings_path=tmp_path / "settings.json", ai_chat_fn=fake_chat)
+    app.config.update(TESTING=True)
+    client = app.test_client()
+    client.chat_calls = calls
+    return client
 
 
 def test_index_page(client):
@@ -275,3 +305,69 @@ def test_settings_missing_file_falls_back(tmp_path):
     app.config.update(TESTING=True)
     client = app.test_client()
     assert client.get("/api/settings").get_json()["workers"] == 4
+
+
+def test_settings_masks_ai_key_and_keeps_it(client):
+    resp = client.post("/api/settings", json={
+        "ai_protocol": "openai", "ai_base_url": "https://api.deepseek.com/v1",
+        "ai_model": "deepseek-chat", "ai_api_key": "sk-secret-123",
+    })
+    assert resp.status_code == 200
+    body = client.get("/api/settings").get_json()
+    assert "ai_api_key" not in body
+    assert body["ai_key_saved"] is True
+    assert body["ai_configured"] is True
+    assert body["ai_model"] == "deepseek-chat"
+
+    # 再次只改爬取参数、不传 Key，已保存的 Key 应保留
+    client.post("/api/settings", json={"max_pages": 88})
+    assert client.get("/api/settings").get_json()["ai_key_saved"] is True
+
+    # 清除 Key
+    client.post("/api/settings", json={"clear_ai_key": True})
+    assert client.get("/api/settings").get_json()["ai_key_saved"] is False
+
+
+def test_settings_ai_key_requires_model(client):
+    resp = client.post("/api/settings", json={"ai_api_key": "sk-x"})
+    assert resp.status_code == 400
+    assert "模型" in resp.get_json()["error"]
+
+
+def test_settings_rejects_bad_ai_protocol(client):
+    resp = client.post("/api/settings", json={"ai_protocol": "grpc"})
+    assert resp.status_code == 400
+
+
+def test_ai_test_endpoint(ai_client):
+    resp = ai_client.post("/api/ai/test", json={
+        "ai_protocol": "openai", "ai_base_url": "", "ai_model": "fake-model",
+        "ai_api_key": "sk-test",
+    })
+    assert resp.status_code == 200
+    assert resp.get_json()["reply"] == "连接成功"
+    assert ai_client.chat_calls[0]["config"]["api_key"] == "sk-test"
+
+
+def test_ai_test_requires_key(ai_client):
+    resp = ai_client.post("/api/ai/test", json={"ai_model": "fake-model"})
+    assert resp.status_code == 400
+    assert "Key" in resp.get_json()["error"]
+
+
+def test_ai_summarize_requires_config(ai_client):
+    resp = ai_client.post("/api/ai/summarize", json={"limit": 5})
+    assert resp.status_code == 400
+    assert "AI 接口" in resp.get_json()["error"]
+
+
+def test_ai_summarize_processes_pending(ai_client, service):
+    ai_client.post("/api/settings", json={
+        "ai_protocol": "openai", "ai_model": "fake-model", "ai_api_key": "sk-test",
+    })
+    resp = ai_client.post("/api/ai/summarize", json={"limit": 5})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["processed"] == 1
+    assert body["failed"] == 0
+    assert service.storage.saved_ai == ("http://a.com/1", "h1", "这是测试摘要", "通知公告")

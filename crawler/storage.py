@@ -43,7 +43,11 @@ CREATE TABLE IF NOT EXISTS pages (
     first_seen   TEXT DEFAULT '',
     last_seen    TEXT DEFAULT '',
     version      INTEGER DEFAULT 1,
-    change_count INTEGER DEFAULT 0
+    change_count INTEGER DEFAULT 0,
+    excerpt      TEXT DEFAULT '',
+    summary      TEXT DEFAULT '',
+    category     TEXT DEFAULT '',
+    ai_hash      TEXT DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_pages_site ON pages(site);
@@ -108,6 +112,10 @@ PAGE_MIGRATIONS = {
     "last_seen": "TEXT DEFAULT ''",
     "version": "INTEGER DEFAULT 1",
     "change_count": "INTEGER DEFAULT 0",
+    "excerpt": "TEXT DEFAULT ''",
+    "summary": "TEXT DEFAULT ''",
+    "category": "TEXT DEFAULT ''",
+    "ai_hash": "TEXT DEFAULT ''",
 }
 RUN_MIGRATIONS = {"changed": "INTEGER DEFAULT 0", "unchanged": "INTEGER DEFAULT 0"}
 
@@ -117,6 +125,7 @@ COLUMNS = (
     "site", "content_type", "http_status", "depth", "parent_url",
     "fetched_at", "elapsed_ms", "ok", "error", "run_id",
     "content_hash", "first_seen", "last_seen", "version", "change_count",
+    "excerpt", "summary", "category", "ai_hash",
 )
 
 _PAGE_FIELDS = COLUMNS + ("url_hash",)
@@ -437,6 +446,36 @@ class Storage:
             },
             "recent_changes": recent,
         }
+
+    # ---- AI 摘要 ----
+
+    def ai_pending(self, limit: int = 5) -> list[dict]:
+        """待总结的页面：从没总结过，或内容变了导致摘要过期。优先最近出现的。"""
+        rows = self.conn.execute(
+            "SELECT url, title, abstract, keywords, excerpt, publish_date,"
+            " content_hash, version, change_count FROM pages"
+            " WHERE ok = 1 AND (ai_hash = '' OR ai_hash != content_hash)"
+            " ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def ai_pending_count(self) -> int:
+        row = self.conn.execute(
+            "SELECT COUNT(*) FROM pages WHERE ok = 1 AND (ai_hash = '' OR ai_hash != content_hash)"
+        ).fetchone()
+        return int(row[0])
+
+    def save_ai_summary(self, url: str, content_hash: str, summary: str, category: str) -> bool:
+        """写回摘要并记下对应的内容指纹；期间页面内容又变了则不覆盖。"""
+        with self._lock:
+            cursor = self.conn.execute(
+                "UPDATE pages SET summary = ?, category = ?, ai_hash = ?"
+                " WHERE url = ? AND content_hash = ?",
+                (summary, category, content_hash, url, content_hash),
+            )
+            self.conn.commit()
+        return cursor.rowcount > 0
 
     def export_csv(self, path: str | Path, **filters) -> int:
         """导出成 CSV。用 utf-8-sig 编码，Excel 双击打开中文不乱码。"""
