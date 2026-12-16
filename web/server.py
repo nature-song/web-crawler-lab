@@ -24,6 +24,7 @@ from crawler.config import CrawlConfig
 from crawler.engine import CrawlEngine
 from crawler.logger import setup_logger
 from crawler.storage import Storage
+from crawler.url_utils import normalize_url
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -93,8 +94,19 @@ def _config_from_json(data: dict) -> CrawlConfig:
     if isinstance(seeds, str):
         seeds = [item for item in re.split(r"[\s,，]+", seeds) if item]
 
+    cleaned: list[str] = []
+    for raw in seeds:
+        seed = str(raw).strip()
+        if not seed:
+            continue
+        if "://" not in seed:                  # 允许用户只写 www.example.com
+            seed = "https://" + seed
+        if not normalize_url(seed):
+            raise ValueError(f"种子地址不合法：{raw}")
+        cleaned.append(seed)
+
     return CrawlConfig(
-        seeds=[str(seed) for seed in seeds],
+        seeds=cleaned,
         strategy=str(data.get("strategy", "bfs")),
         max_depth=int(data.get("max_depth", 3)),
         max_pages=int(data.get("max_pages", 100)),

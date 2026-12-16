@@ -131,6 +131,18 @@ def test_start_crawl_forwards_config(client, service):
     assert service.started_with.max_pages == 10
 
 
+def test_start_accepts_scheme_less_seed(client, service):
+    resp = client.post("/api/crawl/start", json={"seeds": "www.example.com/docs"})
+    assert resp.status_code == 200
+    assert service.started_with.seeds == ["https://www.example.com/docs"]
+
+
+def test_start_rejects_invalid_seed(client):
+    resp = client.post("/api/crawl/start", json={"seeds": "ftp://example.com"})
+    assert resp.status_code == 400
+    assert "种子" in resp.get_json()["error"]
+
+
 def test_start_rejects_empty_seeds(client):
     resp = client.post("/api/crawl/start", json={"seeds": ""})
     assert resp.status_code == 400

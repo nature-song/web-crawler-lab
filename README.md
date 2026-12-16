@@ -25,9 +25,9 @@
 | 调度引擎 | `crawler/engine.py` | 取任务→抓取→解析→入库→入队，判定新增/变更/未变 | ✅ | 18 |
 | 命令行 | `crawler/cli.py` | 不启动界面的入口 | ✅ | — |
 | 桌面界面 | `ui/app.py` + `ui/widgets.py` | Tkinter：参数、启停、进度、日志、结果表 | ✅ | — |
-| Web 界面 | `web/server.py` + `web/templates/` + `web/static/` | Flask 多页真路由（工作台/数据/看板/运行记录/设置）+ SSE + 设置持久化 + SVG 看板 | ✅ | 28 |
+| Web 界面 | `web/server.py` + `web/templates/` + `web/static/` | Flask 多页真路由（工作台/数据/看板/运行记录/设置）+ SSE + 设置持久化 + SVG 看板 | ✅ | 30 |
 
-**当前 145 个单元测试全部通过，ruff 零告警。**
+**当前 147 个单元测试全部通过，ruff 零告警。**
 
 Web 界面（主入口，`python run_web.py` 后浏览器打开 http://127.0.0.1:5000）：
 
